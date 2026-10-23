@@ -34,6 +34,7 @@ Current Phase: Verification & Quality Assurance
 | **ISSUE-12** | Database / Infra | **Automated Supabase Heartbeat & Anti-Pause Pinger**: Created `/api/cron/keep-alive` route handler, configured daily Vercel Cron (`vercel.json`), created GitHub Actions backup workflow, and integrated manual test pinger in Admin Settings. | High | Completed |
 | **ISSUE-13** | Performance / Caching | **TanStack Query Caching & Standard TTL Invalidation**: Installed `@tanstack/react-query` with production-standard TTL (5m fresh `staleTime`, 15m `gcTime`, auto background refetch on window focus/reconnect), query key factory, single Supabase browser client, and automatic cache invalidation upon admin edits/deletions/creations so users never get stale data. | High | Completed |
 | **ISSUE-14** | Feature / Operations | **Dynamic Admin Contact Settings (WhatsApp Concierge)**: Created `/api/settings/contact` route handler, TanStack Query `useContactSettings()` hook, `supabase/contact_settings.sql` schema, and an editable settings form in `/admin/settings` with live wa.me preview & test button. Replaced hardcoded WhatsApp number across `/collections` and `ContactForm`. | High | Completed |
+| **ISSUE-15** | UX / Interactivity | **Clickable & Openable Navigation System Across Admin & Public**: Made all metric cards on Command Center clickable (`/admin/inquiries`, `/admin/orders`, `/admin/catalog`), implemented an interactive slide-over dossier drawer for each inquiry row in `/admin/inquiries`, wired Header shopping bag to `/collections` and account to `/admin/dashboard`, replaced footer `#` anchors with an interactive Bespoke Policy modal, and linked settings endpoints. | High | Completed |
 
 ---
 
@@ -53,11 +54,15 @@ Current Phase: Verification & Quality Assurance
    - Removed sensitive auth session object logging from the console.
    - Removed unused `router` variable to resolve ESLint warning.
 
-4. **`app/admin/(portal)/inquiries/page.tsx`**:
-   - Added null-guards for `inquiry.phone` and `inquiry.email` so missing contact info renders safely instead of throwing a server-side exception.
+4. **`app/admin/(portal)/inquiries/page.tsx` & `components/admin/InquiriesView.tsx`**:
+   - Added null-guards for `inquiry.phone` and `inquiry.email`.
+   - Created interactive `InquiriesView` client component featuring clickable rows and an instant **Client Dossier Slide-Over Drawer**.
+   - Displays complete inquiry details, target event date, custom measurement notes, direct WhatsApp and Email contact hubs, and a deep link to inspect referenced garments in the archive.
+   - Made SKU reference tags in table directly clickable leading to `/collections?sku=...`.
 
 5. **`app/admin/(portal)/dashboard/page.tsx`**:
-   - Replaced static `5` in Archive Pieces counter card with dynamic count from `catalog_items` table.
+   - Replaced static metric stat cards with interactive, luxury-styled `<Link>` cards with hover micro-interactions leading directly to `/admin/inquiries`, `/admin/orders`, and `/admin/catalog`.
+   - Connected recent inquiry feed items with direct links to manage inquiries, inspect SKUs in the collection archive, and quick-contact via WhatsApp and email.
 
 6. **`components/ContactForm.tsx`**:
    - Added sanitization to pass `null` instead of empty string `""` for optional `event_date` to prevent PostgreSQL date format errors.
@@ -73,6 +78,7 @@ Current Phase: Verification & Quality Assurance
 
 8. **`app/admin/(portal)/orders/page.tsx` & `settings/page.tsx`**:
    - Created branded pages to eliminate 404 errors when navigating via sidebar.
+   - Linked `/api/cron/keep-alive` endpoint and Vercel Cron documentation directly from settings cards.
 
 9. **`next.config.ts`**:
    - Added standard security headers (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`).
@@ -99,6 +105,10 @@ Current Phase: Verification & Quality Assurance
     - Implemented `useContactSettings()` and `useInvalidateContactSettings()` hooks with TanStack Query caching.
     - Added dynamic WhatsApp concierge configuration card in `app/admin/(portal)/settings/page.tsx` featuring real-time `wa.me` link generator, direct test chat button, and 1-click SQL copy setup banner for first-time Supabase initialization.
 
+14. **`components/Header.tsx` & `components/Footer.tsx`**:
+    - Replaced empty Header buttons with clickable `<Link>` navigation: Shopping Bag opens `/collections`, and Account opens `/admin/dashboard`. Added mobile drawer staff portal shortcut.
+    - Replaced dead `#` links in Footer with an interactive Bespoke Policy & Client Discretion modal covering Privacy Policy and Commission Terms.
+
 ---
 
 ## 4. Verification Check
@@ -108,3 +118,4 @@ Current Phase: Verification & Quality Assurance
 - [x] Live heartbeat ping verified
 - [x] TanStack Query caching and cache invalidation verified
 - [x] Dynamic WhatsApp routing verified
+- [x] Clickable navigation and openable drawers verified

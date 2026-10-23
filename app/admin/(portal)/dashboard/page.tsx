@@ -60,46 +60,90 @@ export default async function AdminDashboard() {
         </Link>
       </header>
 
-      {/* Live Metrics Grid */}
+      {/* Live Metrics Grid — All Clickable & Openable */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
         
-        {/* Inquiries Metric */}
-        <div className="bg-mgr-surface border border-mgr-primary/10 p-8 flex flex-col justify-between">
-          <p className="font-body text-[10px] text-mgr-primary tracking-[0.2em] uppercase mb-4">
-            Total Inquiries
-          </p>
-          <p className="font-display text-5xl text-mgr-foreground">
+        {/* Inquiries Metric Card */}
+        <Link
+          href="/admin/inquiries"
+          className="group bg-mgr-surface border border-mgr-primary/15 hover:border-mgr-primary/50 hover:bg-mgr-primary/5 p-8 flex flex-col justify-between rounded-2xl shadow-lg transition-all duration-300 relative overflow-hidden cursor-pointer"
+        >
+          <div className="flex items-center justify-between mb-4">
+            <p className="font-body text-[10px] text-mgr-primary tracking-[0.2em] uppercase">
+              Total Inquiries
+            </p>
+            <span className="font-body text-[10px] text-mgr-primary/60 group-hover:text-mgr-primary group-hover:translate-x-1 transition-all uppercase tracking-widest flex items-center gap-1">
+              View All &rarr;
+            </span>
+          </div>
+          <p className="font-display text-5xl text-mgr-foreground group-hover:text-mgr-primary transition-colors">
             {inquiriesCount ?? 0}
           </p>
-        </div>
+          <div className="mt-4 pt-4 border-t border-mgr-primary/10 text-[11px] font-body text-mgr-text-neutral flex items-center justify-between">
+            <span>Customer consultations & leads</span>
+            <span className="text-mgr-primary font-semibold">Open Table</span>
+          </div>
+        </Link>
 
-        {/* Active Orders Metric (Placeholder for upcoming orders table) */}
-        <div className="bg-mgr-surface border border-mgr-primary/10 p-8 flex flex-col justify-between">
-          <p className="font-body text-[10px] text-mgr-primary tracking-[0.2em] uppercase mb-4">
-            Active Atelier Orders
-          </p>
-          <p className="font-display text-5xl text-mgr-foreground">
+        {/* Active Orders Metric Card */}
+        <Link
+          href="/admin/orders"
+          className="group bg-mgr-surface border border-mgr-primary/15 hover:border-mgr-primary/50 hover:bg-mgr-primary/5 p-8 flex flex-col justify-between rounded-2xl shadow-lg transition-all duration-300 relative overflow-hidden cursor-pointer"
+        >
+          <div className="flex items-center justify-between mb-4">
+            <p className="font-body text-[10px] text-mgr-primary tracking-[0.2em] uppercase">
+              Active Atelier Orders
+            </p>
+            <span className="font-body text-[10px] text-mgr-primary/60 group-hover:text-mgr-primary group-hover:translate-x-1 transition-all uppercase tracking-widest flex items-center gap-1">
+              View Pipeline &rarr;
+            </span>
+          </div>
+          <p className="font-display text-5xl text-mgr-foreground group-hover:text-mgr-primary transition-colors">
             0
           </p>
-        </div>
+          <div className="mt-4 pt-4 border-t border-mgr-primary/10 text-[11px] font-body text-mgr-text-neutral flex items-center justify-between">
+            <span>Bespoke orders in production</span>
+            <span className="text-mgr-primary font-semibold">Open Orders</span>
+          </div>
+        </Link>
 
-        {/* Catalog Pieces Metric */}
-        <div className="bg-mgr-surface border border-mgr-primary/10 p-8 flex flex-col justify-between">
-          <p className="font-body text-[10px] text-mgr-primary tracking-[0.2em] uppercase mb-4">
-            Archive Pieces
-          </p>
-          <p className="font-display text-5xl text-mgr-foreground">
+        {/* Catalog Pieces Metric Card */}
+        <Link
+          href="/admin/catalog"
+          className="group bg-mgr-surface border border-mgr-primary/15 hover:border-mgr-primary/50 hover:bg-mgr-primary/5 p-8 flex flex-col justify-between rounded-2xl shadow-lg transition-all duration-300 relative overflow-hidden cursor-pointer"
+        >
+          <div className="flex items-center justify-between mb-4">
+            <p className="font-body text-[10px] text-mgr-primary tracking-[0.2em] uppercase">
+              Archive Pieces
+            </p>
+            <span className="font-body text-[10px] text-mgr-primary/60 group-hover:text-mgr-primary group-hover:translate-x-1 transition-all uppercase tracking-widest flex items-center gap-1">
+              Manage Catalog &rarr;
+            </span>
+          </div>
+          <p className="font-display text-5xl text-mgr-foreground group-hover:text-mgr-primary transition-colors">
             {catalogCount ?? 0}
           </p>
-        </div>
+          <div className="mt-4 pt-4 border-t border-mgr-primary/10 text-[11px] font-body text-mgr-text-neutral flex items-center justify-between">
+            <span>Curated lookbook garments</span>
+            <span className="text-mgr-primary font-semibold">Open Archive</span>
+          </div>
+        </Link>
 
       </div>
 
-      {/* Recent Leads Feed */}
-      <div className="bg-mgr-surface border border-mgr-primary/10 p-8">
-        <h2 className="font-display text-xl text-mgr-foreground mb-6 pb-4 border-b border-mgr-primary/10">
-          Recent Inquiries Feed
-        </h2>
+      {/* Recent Leads Feed — Clickable Items */}
+      <div className="bg-mgr-surface border border-mgr-primary/10 p-8 rounded-2xl shadow-lg">
+        <div className="flex items-center justify-between mb-6 pb-4 border-b border-mgr-primary/10">
+          <h2 className="font-display text-xl text-mgr-foreground">
+            Recent Inquiries Feed
+          </h2>
+          <Link
+            href="/admin/inquiries"
+            className="font-body text-xs text-mgr-primary hover:underline uppercase tracking-widest"
+          >
+            See All Leads &rarr;
+          </Link>
+        </div>
 
         {!recentInquiries || recentInquiries.length === 0 ? (
           <p className="font-body text-xs text-mgr-text-neutral py-6 text-center">
@@ -108,23 +152,65 @@ export default async function AdminDashboard() {
         ) : (
           <div className="space-y-4">
             {recentInquiries.map((lead) => (
-              <div key={lead.id} className="flex flex-col md:flex-row md:items-center justify-between p-4 bg-mgr-background/40 border border-mgr-primary/10 gap-4">
-                <div>
-                  <p className="font-display text-base text-mgr-foreground">{lead.full_name}</p>
-                  <p className="font-body text-xs text-mgr-text-neutral mt-0.5">
-                    {lead.email} • {lead.phone}
-                  </p>
+              <div 
+                key={lead.id} 
+                className="group flex flex-col md:flex-row md:items-center justify-between p-5 bg-mgr-background/50 border border-mgr-primary/10 hover:border-mgr-primary/40 rounded-xl transition-all duration-300 gap-4"
+              >
+                <div className="flex-1">
+                  <div className="flex items-center gap-3">
+                    <p className="font-display text-lg text-mgr-foreground group-hover:text-mgr-primary transition-colors">
+                      {lead.full_name}
+                    </p>
+                    {lead.item_title && (
+                      <span className="font-body text-[10px] text-mgr-primary/80 bg-mgr-primary/10 px-2 py-0.5 rounded border border-mgr-primary/20">
+                        {lead.item_title}
+                      </span>
+                    )}
+                  </div>
+                  
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-body text-xs text-mgr-text-neutral mt-1">
+                    {lead.email && (
+                      <a 
+                        href={`mailto:${lead.email}`} 
+                        className="hover:text-mgr-primary transition-colors underline decoration-mgr-primary/30"
+                      >
+                        {lead.email}
+                      </a>
+                    )}
+                    {lead.phone && (
+                      <a 
+                        href={`https://wa.me/${lead.phone.replace(/[^0-9]/g, '')}`} 
+                        target="_blank" 
+                        rel="noopener noreferrer" 
+                        className="text-emerald-400 hover:text-emerald-300 transition-colors flex items-center gap-1 font-mono text-[11px]"
+                      >
+                        <span>WhatsApp:</span> {lead.phone}
+                      </a>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-4">
                   {lead.sku_reference && (
-                    <span className="font-body text-[10px] border border-mgr-primary/30 px-3 py-1 text-mgr-primary uppercase tracking-wider">
-                      {lead.sku_reference}
-                    </span>
+                    <Link
+                      href={`/collections?sku=${encodeURIComponent(lead.sku_reference)}`}
+                      target="_blank"
+                      className="font-body text-[10px] border border-mgr-primary/30 bg-black/60 px-3 py-1.5 text-mgr-primary uppercase tracking-wider rounded hover:bg-mgr-primary hover:text-mgr-background transition-all"
+                      title="Open in Public Collection Archive"
+                    >
+                      {lead.sku_reference} ↗
+                    </Link>
                   )}
                   <span className="font-body text-[10px] text-mgr-text-neutral">
                     {new Date(lead.created_at).toLocaleDateString()}
                   </span>
+                  
+                  <Link
+                    href="/admin/inquiries"
+                    className="px-3 py-1.5 bg-mgr-primary/10 text-mgr-primary border border-mgr-primary/30 rounded font-body text-[10px] uppercase tracking-wider hover:bg-mgr-primary hover:text-mgr-background transition-all whitespace-nowrap"
+                  >
+                    View Details &rarr;
+                  </Link>
                 </div>
               </div>
             ))}

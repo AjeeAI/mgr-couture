@@ -95,10 +95,14 @@ export default function Header() {
           ))}
         </div>
 
-        {/* Utility Icons (Cart & Account & Mobile Menu Toggle) */}
+        {/* Utility Icons (Cart & Account & Mobile Menu Toggle) — All Clickable */}
         <div className="flex items-center gap-6">
-          <button 
-            aria-label="Shopping Bag"
+          
+          {/* Shopping Bag / Archive Link */}
+          <Link 
+            href="/collections"
+            aria-label="View Collections & Archive"
+            title="View Collections & Archive"
             className="text-mgr-primary hover:text-mgr-secondary transition-all duration-300 hover:scale-105"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -106,23 +110,26 @@ export default function Header() {
               <path d="M3 6h18" />
               <path d="M16 10a4 4 0 0 1-8 0" />
             </svg>
-          </button>
+          </Link>
           
-          <button 
-            aria-label="Account"
+          {/* Account / Admin Portal Link */}
+          <Link 
+            href="/admin/dashboard"
+            aria-label="Admin Command Center"
+            title="Admin Command Center"
             className="text-mgr-primary hover:text-mgr-secondary transition-all duration-300 hover:scale-105"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
               <circle cx="12" cy="7" r="4" />
             </svg>
-          </button>
+          </Link>
 
           {/* Mobile Menu Toggle Button */}
           <button 
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open Mobile Menu"
-            className="md:hidden text-mgr-primary hover:text-mgr-secondary transition-colors"
+            className="md:hidden text-mgr-primary hover:text-mgr-secondary transition-colors cursor-pointer"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="4" x2="20" y1="12" y2="12" />
@@ -181,6 +188,16 @@ export default function Header() {
               {link.name}
             </Link>
           ))}
+          
+          <div className="pt-6 border-t border-mgr-primary/15">
+            <Link
+              href="/admin/dashboard"
+              onClick={() => setMobileMenuOpen(false)}
+              className="font-body text-xs text-mgr-primary/80 hover:text-mgr-primary uppercase tracking-widest flex items-center gap-2"
+            >
+              <span>Terminal & Account &rarr;</span>
+            </Link>
+          </div>
         </div>
 
         {/* Drawer Footer */}

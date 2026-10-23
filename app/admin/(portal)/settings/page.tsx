@@ -114,15 +114,27 @@ function ConciergeSettingsForm({
         />
       </div>
 
-      {/* Live WhatsApp Link Preview & Test */}
+      {/* Live WhatsApp Link Preview & Test — Fully Clickable & Openable */}
       <div className="p-4 bg-mgr-background/40 border border-mgr-primary/10 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <span className="block font-body text-[10px] text-mgr-primary uppercase tracking-widest mb-1">
             Generated WhatsApp Handoff Link:
           </span>
-          <span className="font-mono text-xs text-mgr-text-neutral break-all">
-            https://wa.me/{cleanNumber || "..."}
-          </span>
+          {cleanNumber ? (
+            <a
+              href={testWhatsAppUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-mono text-xs text-mgr-primary hover:underline break-all inline-flex items-center gap-1"
+              title="Click to open WhatsApp link"
+            >
+              https://wa.me/{cleanNumber} ↗
+            </a>
+          ) : (
+            <span className="font-mono text-xs text-mgr-text-neutral/50">
+              Enter phone number above...
+            </span>
+          )}
         </div>
 
         {cleanNumber && (
@@ -366,17 +378,29 @@ export default function AdminSettingsPage() {
               <span className="block font-body text-[10px] text-mgr-text-neutral uppercase tracking-widest mb-1">
                 Automated Schedule
               </span>
-              <span className="font-body text-xs text-mgr-foreground font-mono">
-                Daily at 08:00 UTC (Vercel Cron)
-              </span>
+              <a
+                href="https://vercel.com/docs/cron-jobs"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-body text-xs text-mgr-foreground hover:text-mgr-primary transition-colors font-mono inline-flex items-center gap-1"
+                title="View Vercel Cron documentation"
+              >
+                Daily at 08:00 UTC (Vercel Cron) ↗
+              </a>
             </div>
             <div>
               <span className="block font-body text-[10px] text-mgr-text-neutral uppercase tracking-widest mb-1">
                 Heartbeat Endpoint
               </span>
-              <span className="font-body text-xs text-mgr-foreground font-mono">
-                /api/cron/keep-alive
-              </span>
+              <a
+                href="/api/cron/keep-alive"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-body text-xs text-mgr-primary hover:underline font-mono inline-flex items-center gap-1"
+                title="Trigger and test heartbeat endpoint in a new tab"
+              >
+                /api/cron/keep-alive ↗
+              </a>
             </div>
             <div>
               <span className="block font-body text-[10px] text-mgr-text-neutral uppercase tracking-widest mb-1">
