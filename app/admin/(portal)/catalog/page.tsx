@@ -27,6 +27,7 @@ export default function AdminCatalogPage() {
   const [category, setCategory] = useState("Gowns");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ sku?: string; title?: string; images?: string }>({});
   
   // Multiple image handling & previews
   const [uploadMode, setUploadMode] = useState<"file" | "url">("file");
@@ -62,6 +63,7 @@ export default function AdminCatalogPage() {
         file,
       }));
       setImages((prev) => [...prev, ...newItems]);
+      setFieldErrors((prev) => ({ ...prev, images: undefined }));
     }
   };
 
@@ -77,6 +79,7 @@ export default function AdminCatalogPage() {
       },
     ]);
     setUrlInput("");
+    setFieldErrors((prev) => ({ ...prev, images: undefined }));
   };
 
   // Trigger confirmation modal before removing an image preview
@@ -138,6 +141,7 @@ export default function AdminCatalogPage() {
 
   const openCreateModal = () => {
     setEditingId(null);
+    setFieldErrors({});
     const initialCategory = "Gowns";
     setCategory(initialCategory);
     setSku(generateSku(initialCategory));
@@ -152,6 +156,7 @@ export default function AdminCatalogPage() {
 
   const openEditModal = (item: CatalogItem) => {
     setEditingId(item.id);
+    setFieldErrors({});
     setSku(item.sku);
     setTitle(item.title);
     setCategory(item.category);
@@ -170,20 +175,20 @@ export default function AdminCatalogPage() {
 
   const handleSaveItem = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const errs: { sku?: string; title?: string; images?: string } = {};
+    if (!sku.trim()) errs.sku = "Please enter or generate a SKU code.";
+    if (!title.trim()) errs.title = "Please enter a garment title.";
+    if (images.length === 0) errs.images = "Please provide at least one lookbook image before saving.";
+
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      if (images.length === 0) {
-        setModalConfig({
-          isOpen: true,
-          type: 'error',
-          title: 'Missing Images',
-          message: 'Please provide at least one image file or valid URL before saving.',
-        });
-        setSubmitting(false);
-        return;
-      }
-
       const filesToUpload = images.filter((img) => img.file);
       if (filesToUpload.length > 0) {
         setUploadingImage(true);
@@ -203,12 +208,7 @@ export default function AdminCatalogPage() {
       setUploadingImage(false);
 
       if (resolvedImages.length === 0) {
-        setModalConfig({
-          isOpen: true,
-          type: 'error',
-          title: 'Missing Images',
-          message: 'Please provide at least one valid image file or URL before saving.',
-        });
+        setFieldErrors({ images: "Please provide at least one valid image file or URL before saving." });
         setSubmitting(false);
         return;
       }
@@ -390,7 +390,7 @@ export default function AdminCatalogPage() {
               {editingId ? "Edit Garment Details" : "Add New Garment to Archive"}
             </h2>
 
-            <form onSubmit={handleSaveItem} className="space-y-6">
+            <form onSubmit={handleSaveItem} noValidate className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block font-body text-[10px] text-mgr-text-neutral mb-2 uppercase tracking-widest">Category *</label>
@@ -406,14 +406,23 @@ export default function AdminCatalogPage() {
                 </div>
 
                 <div>
-                  <label className="block font-body text-[10px] text-mgr-text-neutral mb-2 uppercase tracking-widest">SKU Code (Auto)</label>
+                  <label className="block font-body text-[10px] text-mgr-text-neutral mb-2 uppercase tracking-widest">SKU Code (Auto) *</label>
                   <input
                     type="text"
-                    required
                     value={sku}
-                    onChange={(e) => setSku(e.target.value)}
-                    className="w-full bg-mgr-background/50 border-b border-mgr-primary/30 focus:border-mgr-secondary py-2 text-mgr-primary font-body text-sm outline-none tracking-widest"
+                    onChange={(e) => {
+                      setSku(e.target.value);
+                      if (fieldErrors.sku) setFieldErrors((prev) => ({ ...prev, sku: undefined }));
+                    }}
+                    className={`w-full bg-mgr-background/50 border-b py-2 text-mgr-primary font-body text-sm outline-none tracking-widest transition-colors ${
+                      fieldErrors.sku ? "border-rose-400" : "border-mgr-primary/30 focus:border-mgr-secondary"
+                    }`}
                   />
+                  {fieldErrors.sku && (
+                    <p className="mt-1.5 text-rose-400 font-body text-[11px] flex items-center gap-1.5">
+                      <span>⚠</span> {fieldErrors.sku}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -422,12 +431,21 @@ export default function AdminCatalogPage() {
                   <label className="block font-body text-[10px] text-mgr-text-neutral mb-2 uppercase tracking-widest">Title *</label>
                   <input
                     type="text"
-                    required
                     value={title}
-                    onChange={(e) => setTitle(e.target.value)}
+                    onChange={(e) => {
+                      setTitle(e.target.value);
+                      if (fieldErrors.title) setFieldErrors((prev) => ({ ...prev, title: undefined }));
+                    }}
                     placeholder="e.g. The Imperial Velvet"
-                    className="w-full bg-transparent border-b border-mgr-primary/30 focus:border-mgr-secondary py-2 text-mgr-foreground font-body text-sm outline-none"
+                    className={`w-full bg-transparent border-b py-2 text-mgr-foreground font-body text-sm outline-none transition-colors ${
+                      fieldErrors.title ? "border-rose-400" : "border-mgr-primary/30 focus:border-mgr-secondary"
+                    }`}
                   />
+                  {fieldErrors.title && (
+                    <p className="mt-1.5 text-rose-400 font-body text-[11px] flex items-center gap-1.5">
+                      <span>⚠</span> {fieldErrors.title}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block font-body text-[10px] text-mgr-text-neutral mb-2 uppercase tracking-widest">Price Tag</label>
@@ -464,7 +482,9 @@ export default function AdminCatalogPage() {
                 </div>
 
                 {uploadMode === "file" ? (
-                  <div className="border border-dashed border-mgr-primary/30 p-6 text-center bg-mgr-background/50">
+                  <div className={`border border-dashed p-6 text-center bg-mgr-background/50 transition-colors ${
+                    fieldErrors.images ? "border-rose-400" : "border-mgr-primary/30"
+                  }`}>
                     <input
                       type="file"
                       multiple
@@ -481,7 +501,9 @@ export default function AdminCatalogPage() {
                       value={urlInput}
                       onChange={(e) => setUrlInput(e.target.value)}
                       placeholder="https://res.cloudinary.com/..."
-                      className="flex-1 bg-transparent border-b border-mgr-primary/30 focus:border-mgr-secondary py-2 text-mgr-foreground font-body text-sm outline-none"
+                      className={`flex-1 bg-transparent border-b py-2 text-mgr-foreground font-body text-sm outline-none transition-colors ${
+                        fieldErrors.images ? "border-rose-400" : "border-mgr-primary/30 focus:border-mgr-secondary"
+                      }`}
                     />
                     <button
                       type="button"
@@ -491,6 +513,12 @@ export default function AdminCatalogPage() {
                       Add URL
                     </button>
                   </div>
+                )}
+
+                {fieldErrors.images && (
+                  <p className="mt-1.5 text-rose-400 font-body text-[11px] flex items-center gap-1.5">
+                    <span>⚠</span> {fieldErrors.images}
+                  </p>
                 )}
 
                 {/* Prominent Image Previews Grid with Confirmation Modal Integration */}

@@ -47,6 +47,7 @@ function ConciergeSettingsForm({
   const [inputNumber, setInputNumber] = useState(initialNumber);
   const [inputDisplay, setInputDisplay] = useState(initialDisplay);
   const [inputEmail, setInputEmail] = useState(initialEmail);
+  const [numberError, setNumberError] = useState<string | null>(null);
 
   // Clean raw number for wa.me link preview
   const cleanNumber = inputNumber.replace(/\D/g, "");
@@ -56,11 +57,23 @@ function ConciergeSettingsForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setNumberError(null);
+
+    if (!inputNumber.trim()) {
+      setNumberError("Please provide a destination WhatsApp phone number.");
+      return;
+    }
+
+    if (cleanNumber.length < 7) {
+      setNumberError("Please enter a valid international number with country code (at least 7 digits).");
+      return;
+    }
+
     onSave({ number: inputNumber, display: inputDisplay, email: inputEmail });
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 pt-6 border-t border-mgr-primary/10">
+    <form onSubmit={handleSubmit} noValidate className="space-y-6 pt-6 border-t border-mgr-primary/10">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         
         {/* WhatsApp Number Input */}
@@ -70,15 +83,27 @@ function ConciergeSettingsForm({
           </label>
           <input
             type="text"
-            required
             value={inputNumber}
-            onChange={(e) => setInputNumber(e.target.value)}
+            onChange={(e) => {
+              setInputNumber(e.target.value);
+              if (numberError) setNumberError(null);
+            }}
             placeholder="e.g. 2349065440091 or +234 906 544 0091"
-            className="w-full bg-mgr-background/60 border-b border-mgr-primary/30 focus:border-mgr-secondary py-2 px-1 text-mgr-foreground font-mono text-sm outline-none transition-colors"
+            className={`w-full bg-mgr-background/60 border-b py-2 px-1 text-mgr-foreground font-mono text-sm outline-none transition-colors ${
+              numberError 
+                ? "border-rose-400 focus:border-rose-400" 
+                : "border-mgr-primary/30 focus:border-mgr-secondary"
+            }`}
           />
-          <p className="mt-1.5 font-body text-[10px] text-mgr-text-neutral/70">
-            Country code + phone with no leading zeroes (e.g. 2349065440091 for Nigeria, 15551234567 for US).
-          </p>
+          {numberError ? (
+            <p className="mt-1.5 text-rose-400 font-body text-[11px] tracking-wide flex items-center gap-1.5 animate-fade-in">
+              <span className="text-[10px]">⚠</span> {numberError}
+            </p>
+          ) : (
+            <p className="mt-1.5 font-body text-[10px] text-mgr-text-neutral/70">
+              Country code + phone with no leading zeroes (e.g. 2349065440091 for Nigeria, 15551234567 for US).
+            </p>
+          )}
         </div>
 
         {/* Display Phone Input */}

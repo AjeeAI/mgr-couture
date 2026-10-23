@@ -40,6 +40,10 @@ function CollectionsContent() {
   const [specialRequests, setSpecialRequests] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Custom inline validation & error states
+  const [fieldErrors, setFieldErrors] = useState<{ [key: string]: string }>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
   const supabase = getSupabaseBrowserClient();
 
   const handleSelectItem = (item: CatalogItem | null) => {
@@ -50,6 +54,8 @@ function CollectionsContent() {
     setPhone("");
     setEventDate("");
     setSpecialRequests("");
+    setFieldErrors({});
+    setSubmitError(null);
   };
 
   // Prevent background scrolling when the slide-over is open
@@ -89,10 +95,39 @@ function CollectionsContent() {
     }
   };
 
+  const validateInquiryForm = () => {
+    const errs: { [key: string]: string } = {};
+
+    if (!fullName.trim()) {
+      errs.fullName = "Please enter your full name.";
+    }
+
+    if (!email.trim()) {
+      errs.email = "Please enter your email address.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      errs.email = "Please enter a valid email address (e.g. victoria@domain.com).";
+    }
+
+    if (!phone.trim()) {
+      errs.phone = "Please enter your WhatsApp or contact phone number.";
+    } else if (phone.replace(/\D/g, "").length < 7) {
+      errs.phone = "Please enter a valid phone number with country code.";
+    }
+
+    setFieldErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
   // Handle Form Submission, Database Logging, and WhatsApp Handoff
   const handleInquirySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
+
     if (!selectedItem) return;
+
+    if (!validateInquiryForm()) {
+      return;
+    }
 
     setIsSubmitting(true);
 
@@ -102,13 +137,13 @@ function CollectionsContent() {
       // 1. Save lead securely to Supabase inquiries table
       const { error } = await supabase.from('inquiries').insert([
         {
-          full_name: fullName,
-          email: email,
-          phone: phone,
+          full_name: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
           event_date: eventDate || null,
           sku_reference: selectedItem.sku,
           item_title: selectedItem.title,
-          special_requests: `Event / Collection Date: ${formattedDate}\nNotes: ${specialRequests || "None"}`,
+          special_requests: `Event / Collection Date: ${formattedDate}\nNotes: ${specialRequests.trim() || "None"}`,
         }
       ]);
 
@@ -122,11 +157,11 @@ function CollectionsContent() {
         `Hello MGR Couture, I have submitted an inquiry on your website and would like to proceed.\n\n` +
         `*Piece:* ${selectedItem.title} (${selectedItem.sku})\n` +
         `*Category:* ${selectedItem.category}\n\n` +
-        `*Client Name:* ${fullName}\n` +
-        `*Phone / WhatsApp:* ${phone}\n` +
-        `*Email:* ${email}\n` +
+        `*Client Name:* ${fullName.trim()}\n` +
+        `*Phone / WhatsApp:* ${phone.trim()}\n` +
+        `*Email:* ${email.trim()}\n` +
         `*Event / Collection Date:* ${formattedDate}\n` +
-        `*Notes:* ${specialRequests || "None"}\n\n` +
+        `*Notes:* ${specialRequests.trim() || "None"}\n\n` +
         `*Lookbook Image Preview:* ${primaryImage}`
       );
 
@@ -136,9 +171,10 @@ function CollectionsContent() {
       // 3. Close slide-over and open WhatsApp handoff
       handleSelectItem(null);
       window.open(whatsappUrl, '_blank');
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Submission failed:", err);
-      alert("An unexpected error occurred. Please try again.");
+      const msg = err instanceof Error ? err.message : "An unexpected error occurred. Please try again.";
+      setSubmitError(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -273,7 +309,7 @@ function CollectionsContent() {
             {/* Close Button */}
             <button 
               onClick={() => handleSelectItem(null)}
-              className="absolute top-6 right-6 z-20 w-10 h-10 bg-mgr-background/50 backdrop-blur-md rounded-full flex items-center justify-center text-mgr-foreground hover:text-mgr-primary hover:bg-mgr-background transition-colors border border-mgr-primary/20"
+              className="absolute top-6 right-6 z-20 w-10 h-10 bg-mgr-background/50 backdrop-blur-md rounded-full flex items-center justify-center text-mgr-foreground hover:text-mgr-primary hover:bg-mgr-background transition-colors border border-mgr-primary/20 cursor-pointer"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -302,13 +338,13 @@ function CollectionsContent() {
                   <div className="absolute inset-0 flex items-center justify-between px-4 z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                     <button 
                       onClick={handlePrevImage}
-                      className="w-10 h-10 rounded-full bg-mgr-background/30 backdrop-blur-sm border border-mgr-primary/30 flex items-center justify-center text-white hover:bg-mgr-primary/20 hover:text-mgr-primary transition-all"
+                      className="w-10 h-10 rounded-full bg-mgr-background/30 backdrop-blur-sm border border-mgr-primary/30 flex items-center justify-center text-white hover:bg-mgr-primary/20 hover:text-mgr-primary transition-all cursor-pointer"
                     >
                       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
                     </button>
                     <button 
                       onClick={handleNextImage}
-                      className="w-10 h-10 rounded-full bg-mgr-background/30 backdrop-blur-sm border border-mgr-primary/30 flex items-center justify-center text-white hover:bg-mgr-primary/20 hover:text-mgr-primary transition-all"
+                      className="w-10 h-10 rounded-full bg-mgr-background/30 backdrop-blur-sm border border-mgr-primary/30 flex items-center justify-center text-white hover:bg-mgr-primary/20 hover:text-mgr-primary transition-all cursor-pointer"
                     >
                       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
                     </button>
@@ -322,7 +358,7 @@ function CollectionsContent() {
                           e.stopPropagation();
                           setCurrentImageIndex(idx);
                         }}
-                        className={`h-1 transition-all duration-500 rounded-full ${
+                        className={`h-1 transition-all duration-500 rounded-full cursor-pointer ${
                           idx === currentImageIndex 
                             ? "w-6 bg-mgr-primary" 
                             : "w-2 bg-white/50 hover:bg-white/80"
@@ -353,8 +389,8 @@ function CollectionsContent() {
                 <p>{selectedItem.description}</p>
               </div>
 
-              {/* Inquiry Form */}
-              <form onSubmit={handleInquirySubmit} className="space-y-6 pt-6 border-t border-mgr-primary/25">
+              {/* Inquiry Form with Custom Inline Validation */}
+              <form onSubmit={handleInquirySubmit} noValidate className="space-y-6 pt-6 border-t border-mgr-primary/25">
                 <h3 className="font-display text-xl text-mgr-foreground">
                   Consultation & Inquiry
                 </h3>
@@ -362,31 +398,59 @@ function CollectionsContent() {
                   Fill out your details below to log your inquiry and proceed directly to WhatsApp with your lookbook request.
                 </p>
 
+                {/* Full Name */}
                 <div>
-                  <label className="block font-body text-[10px] text-mgr-text-neutral mb-2 uppercase tracking-widest">Full Name *</label>
+                  <label className="block font-body text-[10px] text-mgr-text-neutral mb-2 uppercase tracking-widest">
+                    Full Name <span className="text-mgr-primary">*</span>
+                  </label>
                   <input
                     type="text"
-                    required
                     value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
+                    onChange={(e) => {
+                      setFullName(e.target.value);
+                      if (fieldErrors.fullName) setFieldErrors(prev => ({ ...prev, fullName: "" }));
+                    }}
                     placeholder="e.g. Victoria Sterling"
-                    className="w-full bg-transparent border-0 border-b border-mgr-primary/30 focus:border-mgr-secondary focus:ring-0 px-0 py-3 transition-colors placeholder:text-mgr-text-neutral/30 text-mgr-foreground font-body text-sm outline-none"
+                    className={`w-full bg-transparent border-0 border-b px-0 py-3 transition-colors placeholder:text-mgr-text-neutral/30 text-mgr-foreground font-body text-sm outline-none ${
+                      fieldErrors.fullName 
+                        ? "border-rose-400 focus:border-rose-400" 
+                        : "border-mgr-primary/30 focus:border-mgr-secondary"
+                    }`}
                   />
+                  {fieldErrors.fullName && (
+                    <p className="mt-1.5 text-rose-400 font-body text-[11px] tracking-wide flex items-center gap-1.5 animate-fade-in">
+                      <span className="text-[10px]">⚠</span> {fieldErrors.fullName}
+                    </p>
+                  )}
                 </div>
 
+                {/* Email Address */}
                 <div>
-                  <label className="block font-body text-[10px] text-mgr-text-neutral mb-2 uppercase tracking-widest">Email Address *</label>
+                  <label className="block font-body text-[10px] text-mgr-text-neutral mb-2 uppercase tracking-widest">
+                    Email Address <span className="text-mgr-primary">*</span>
+                  </label>
                   <input
                     type="email"
-                    required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (fieldErrors.email) setFieldErrors(prev => ({ ...prev, email: "" }));
+                    }}
                     placeholder="e.g. victoria@example.com"
-                    className="w-full bg-transparent border-0 border-b border-mgr-primary/30 focus:border-mgr-secondary focus:ring-0 px-0 py-3 transition-colors placeholder:text-mgr-text-neutral/30 text-mgr-foreground font-body text-sm outline-none"
+                    className={`w-full bg-transparent border-0 border-b px-0 py-3 transition-colors placeholder:text-mgr-text-neutral/30 text-mgr-foreground font-body text-sm outline-none ${
+                      fieldErrors.email 
+                        ? "border-rose-400 focus:border-rose-400" 
+                        : "border-mgr-primary/30 focus:border-mgr-secondary"
+                    }`}
                   />
+                  {fieldErrors.email && (
+                    <p className="mt-1.5 text-rose-400 font-body text-[11px] tracking-wide flex items-center gap-1.5 animate-fade-in">
+                      <span className="text-[10px]">⚠</span> {fieldErrors.email}
+                    </p>
+                  )}
                 </div>
 
-                {/* Phone and Event Date Row (Using Preferred Design) */}
+                {/* Phone and Event Date Row */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="relative">
                     <label htmlFor="phone" className="block font-body text-[10px] text-mgr-text-neutral mb-2 uppercase tracking-[0.2em]">
@@ -396,12 +460,23 @@ function CollectionsContent() {
                       type="tel" 
                       id="phone"
                       name="phone" 
-                      required 
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        if (fieldErrors.phone) setFieldErrors(prev => ({ ...prev, phone: "" }));
+                      }}
                       placeholder="+234 800 000 0000"
-                      className="w-full bg-transparent border-0 border-b border-mgr-primary/30 focus:border-mgr-secondary focus:ring-0 px-0 py-3 transition-colors placeholder:text-mgr-text-neutral/30 text-mgr-foreground font-body text-sm outline-none" 
+                      className={`w-full bg-transparent border-0 border-b px-0 py-3 transition-colors placeholder:text-mgr-text-neutral/30 text-mgr-foreground font-body text-sm outline-none ${
+                        fieldErrors.phone 
+                          ? "border-rose-400 focus:border-rose-400" 
+                          : "border-mgr-primary/30 focus:border-mgr-secondary"
+                      }`} 
                     />
+                    {fieldErrors.phone && (
+                      <p className="mt-1.5 text-rose-400 font-body text-[11px] tracking-wide flex items-center gap-1.5 animate-fade-in">
+                        <span className="text-[10px]">⚠</span> {fieldErrors.phone}
+                      </p>
+                    )}
                   </div>
                   
                   <div className="relative">
@@ -414,21 +489,32 @@ function CollectionsContent() {
                       name="eventDate" 
                       value={eventDate}
                       onChange={(e) => setEventDate(e.target.value)}
-                      className="w-full bg-transparent border-0 border-b border-mgr-primary/30 focus:border-mgr-secondary focus:ring-0 px-0 py-3 transition-colors text-mgr-foreground font-body text-sm outline-none cursor-pointer" 
+                      className="w-full bg-transparent border-0 border-b border-mgr-primary/30 focus:border-mgr-secondary px-0 py-3 transition-colors text-mgr-foreground font-body text-sm outline-none cursor-pointer" 
                     />
                   </div>
                 </div>
 
+                {/* Special Requests */}
                 <div>
-                  <label className="block font-body text-[10px] text-mgr-text-neutral mb-2 uppercase tracking-widest">Special Requests / Timeline Notes</label>
+                  <label className="block font-body text-[10px] text-mgr-text-neutral mb-2 uppercase tracking-widest">
+                    Special Requests / Timeline Notes
+                  </label>
                   <textarea
                     rows={3}
                     value={specialRequests}
                     onChange={(e) => setSpecialRequests(e.target.value)}
-                    placeholder="Mention any custom measurements or event details..."
-                    className="w-full bg-transparent border-0 border-b border-mgr-primary/30 focus:border-mgr-secondary focus:ring-0 px-0 py-3 transition-colors placeholder:text-mgr-text-neutral/30 text-mgr-foreground font-body text-sm outline-none resize-none"
+                    placeholder="Mention any custom measurements, fitting preferences, or event details..."
+                    className="w-full bg-transparent border-0 border-b border-mgr-primary/30 focus:border-mgr-secondary px-0 py-3 transition-colors placeholder:text-mgr-text-neutral/30 text-mgr-foreground font-body text-sm outline-none resize-none"
                   ></textarea>
                 </div>
+
+                {/* Inline Server / Submission Error Banner (Replaces native browser alert) */}
+                {submitError && (
+                  <div className="p-4 bg-rose-950/40 border border-rose-500/40 text-rose-300 font-body text-xs rounded-xl flex items-center gap-2">
+                    <span className="text-sm">⚠</span>
+                    <p>{submitError}</p>
+                  </div>
+                )}
 
                 <button
                   type="submit"

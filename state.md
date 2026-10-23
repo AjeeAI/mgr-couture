@@ -35,6 +35,7 @@ Current Phase: Verification & Quality Assurance
 | **ISSUE-13** | Performance / Caching | **TanStack Query Caching & Standard TTL Invalidation**: Installed `@tanstack/react-query` with production-standard TTL (5m fresh `staleTime`, 15m `gcTime`, auto background refetch on window focus/reconnect), query key factory, single Supabase browser client, and automatic cache invalidation upon admin edits/deletions/creations so users never get stale data. | High | Completed |
 | **ISSUE-14** | Feature / Operations | **Dynamic Admin Contact Settings (WhatsApp Concierge)**: Created `/api/settings/contact` route handler, TanStack Query `useContactSettings()` hook, `supabase/contact_settings.sql` schema, and an editable settings form in `/admin/settings` with live wa.me preview & test button. Replaced hardcoded WhatsApp number across `/collections` and `ContactForm`. | High | Completed |
 | **ISSUE-15** | UX / Interactivity | **Clickable & Openable Navigation System Across Admin & Public**: Made all metric cards on Command Center clickable (`/admin/inquiries`, `/admin/orders`, `/admin/catalog`), implemented an interactive slide-over dossier drawer for each inquiry row in `/admin/inquiries`, wired Header shopping bag to `/collections` and account to `/admin/dashboard`, replaced footer `#` anchors with an interactive Bespoke Policy modal, and linked settings endpoints. | High | Completed |
+| **ISSUE-16** | UX / Design System | **Custom Inline Validation & Warning System**: Replaced all native browser form validation tooltips ("Please fill out this field", etc.) and browser `alert(...)` popups with bespoke, luxury-styled inline error messages, `border-rose-400` field borders, instant clearing on input, and inline error alert banners across public and admin forms. | High | Completed |
 
 ---
 
@@ -109,6 +110,12 @@ Current Phase: Verification & Quality Assurance
     - Replaced empty Header buttons with clickable `<Link>` navigation: Shopping Bag opens `/collections`, and Account opens `/admin/dashboard`. Added mobile drawer staff portal shortcut.
     - Replaced dead `#` links in Footer with an interactive Bespoke Policy & Client Discretion modal covering Privacy Policy and Commission Terms.
 
+15. **Custom Inline Form Validation System (`ContactForm.tsx`, `collections/page.tsx`, `login/page.tsx`, `settings/page.tsx`, `catalog/page.tsx`)**:
+    - Added `noValidate` to all `<form>` tags across the entire application, eliminating all native browser tooltip bubbles ("Please fill out this field", etc.).
+    - Removed native `alert(...)` popup on `app/collections/page.tsx` and replaced it with a custom inline luxury alert banner.
+    - Implemented field-specific inline error messaging with subtle rose accent borders (`border-rose-400`), warning glyphs (`⚠`), and instant error clearing on keystroke.
+    - Validates full names, valid email formats, international phone formats, required SKUs, titles, and image uploads inline with zero browser default interference.
+
 ---
 
 ## 4. Verification Check
@@ -119,3 +126,4 @@ Current Phase: Verification & Quality Assurance
 - [x] TanStack Query caching and cache invalidation verified
 - [x] Dynamic WhatsApp routing verified
 - [x] Clickable navigation and openable drawers verified
+- [x] Custom inline validation across all 5 forms verified (zero browser default bubbles or native alerts)
