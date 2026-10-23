@@ -6,6 +6,7 @@ import Image from "next/image";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { useCatalog } from "@/lib/queries/catalog";
+import { useContactSettings } from "@/lib/queries/settings";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import type { CatalogItem } from "@/lib/types";
 
@@ -16,6 +17,7 @@ function CollectionsContent() {
   const preselectedSku = searchParams.get('sku');
 
   const { data: items = [], isLoading: loading } = useCatalog();
+  const { whatsappNumber } = useContactSettings();
   const [activeCategory, setActiveCategory] = useState("All");
   
   // User selection override state (undefined means use URL parameter if available)
@@ -128,7 +130,8 @@ function CollectionsContent() {
         `*Lookbook Image Preview:* ${primaryImage}`
       );
 
-      const whatsappUrl = `https://wa.me/2349065440091?text=${message}`;
+      const targetNumber = whatsappNumber || "2349065440091";
+      const whatsappUrl = `https://wa.me/${targetNumber}?text=${message}`;
 
       // 3. Close slide-over and open WhatsApp handoff
       handleSelectItem(null);

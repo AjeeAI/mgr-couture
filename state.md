@@ -33,6 +33,7 @@ Current Phase: Verification & Quality Assurance
 | **ISSUE-11** | UI / Aesthetics | **Catalogue Cards Rounded Borders & Darkened SKU Tag**: Added rounded borders (`rounded-2xl`) to catalogue cards and darkened high-contrast glass badge (`bg-black/80`) with gold accent to make SKU tags legible on any photo background. | Low | Completed |
 | **ISSUE-12** | Database / Infra | **Automated Supabase Heartbeat & Anti-Pause Pinger**: Created `/api/cron/keep-alive` route handler, configured daily Vercel Cron (`vercel.json`), created GitHub Actions backup workflow, and integrated manual test pinger in Admin Settings. | High | Completed |
 | **ISSUE-13** | Performance / Caching | **TanStack Query Caching & Standard TTL Invalidation**: Installed `@tanstack/react-query` with production-standard TTL (5m fresh `staleTime`, 15m `gcTime`, auto background refetch on window focus/reconnect), query key factory, single Supabase browser client, and automatic cache invalidation upon admin edits/deletions/creations so users never get stale data. | High | Completed |
+| **ISSUE-14** | Feature / Operations | **Dynamic Admin Contact Settings (WhatsApp Concierge)**: Created `/api/settings/contact` route handler, TanStack Query `useContactSettings()` hook, `supabase/contact_settings.sql` schema, and an editable settings form in `/admin/settings` with live wa.me preview & test button. Replaced hardcoded WhatsApp number across `/collections` and `ContactForm`. | High | Completed |
 
 ---
 
@@ -61,11 +62,13 @@ Current Phase: Verification & Quality Assurance
 6. **`components/ContactForm.tsx`**:
    - Added sanitization to pass `null` instead of empty string `""` for optional `event_date` to prevent PostgreSQL date format errors.
    - Integrated `useCatalog()` and singleton Supabase browser client for real-time SKU lookup and verification.
+   - Replaced hardcoded WhatsApp number with dynamic concierge number from `useContactSettings()`.
 
 7. **`app/collections/page.tsx`**:
    - Wrapped page in `<Suspense>` boundary and used `useSearchParams()`.
    - Replaced manual `useState` / `useEffect` data fetching with cached `useCatalog()` hook.
    - Derived selection state from `preselectedSku` during render to eliminate cascading re-renders and conform to React 19 rules.
+   - Replaced hardcoded WhatsApp number with dynamic concierge number from `useContactSettings()`.
    - Maintained carousel controls, slide-over drawer, and WhatsApp inquiry submission.
 
 8. **`app/admin/(portal)/orders/page.tsx` & `settings/page.tsx`**:
@@ -91,11 +94,17 @@ Current Phase: Verification & Quality Assurance
     - Implemented `useCatalog()` hook with client-side category filtering using `select` to avoid redundant network roundtrips.
     - Integrated `useInvalidateCatalog()` in `AdminCatalogPage` to invalidate `['catalog']` queries upon item save and delete, guaranteeing instantaneous synchronization without stale data.
 
+13. **`app/api/settings/contact/route.ts` & `lib/queries/settings.ts` & `supabase/contact_settings.sql`**:
+    - Created dedicated API endpoint for fetching and updating concierge settings with international phone sanitization and validation.
+    - Implemented `useContactSettings()` and `useInvalidateContactSettings()` hooks with TanStack Query caching.
+    - Added dynamic WhatsApp concierge configuration card in `app/admin/(portal)/settings/page.tsx` featuring real-time `wa.me` link generator, direct test chat button, and 1-click SQL copy setup banner for first-time Supabase initialization.
+
 ---
 
 ## 4. Verification Check
 - [x] Code edits applied
 - [x] Lint check (`npm run lint` — 0 errors, 0 warnings)
-- [x] Production build check (`npm run build` — 10/10 routes compiled successfully in Turbopack)
+- [x] Production build check (`npm run build` — 11/11 routes compiled successfully in Turbopack)
 - [x] Live heartbeat ping verified
 - [x] TanStack Query caching and cache invalidation verified
+- [x] Dynamic WhatsApp routing verified

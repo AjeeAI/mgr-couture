@@ -4,6 +4,7 @@ import { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { getSupabaseBrowserClient } from '@/lib/supabase';
 import { useCatalog } from '@/lib/queries/catalog';
+import { useContactSettings } from '@/lib/queries/settings';
 
 // Fallback catalog lookup in case database items are still loading
 const fallbackCatalogItems = [
@@ -19,6 +20,7 @@ function FormContent() {
   const prefilledSku = searchParams.get('sku') || ''; 
 
   const { data: dbItems = [] } = useCatalog();
+  const { whatsappNumber } = useContactSettings();
   const allCatalog = dbItems.length > 0 ? dbItems : fallbackCatalogItems;
   
   // Look up the full details using the SKU
@@ -68,7 +70,7 @@ function FormContent() {
       (e.target as HTMLFormElement).reset();
       
       // Build a highly detailed WhatsApp Message
-      const whatsappNumber = "2349065440091"; 
+      const targetNumber = whatsappNumber || "2349065440091"; 
       
       let message = `Hello MGR Couture! I am *${data.full_name}*.\n\nI would like to book a bespoke consultation.`;
       
@@ -83,7 +85,7 @@ function FormContent() {
       }
       
       setTimeout(() => {
-        window.open(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`, '_blank');
+        window.open(`https://wa.me/${targetNumber}?text=${encodeURIComponent(message)}`, '_blank');
         setStatus('idle');
       }, 1500);
     }
