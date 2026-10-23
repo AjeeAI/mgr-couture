@@ -1,48 +1,14 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { createBrowserClient } from '@supabase/ssr';
-
-type CatalogItem = {
-  id: string;
-  sku: string;
-  title: string;
-  category: string;
-  images: string[];
-  price?: string;
-};
+import { useCatalog } from "@/lib/queries/catalog";
 
 export default function Showcase() {
-  const [items, setItems] = useState<CatalogItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: items = [], isLoading: loading } = useCatalog();
   const [currentPage, setCurrentPage] = useState(0);
   const itemsPerPage = 4;
-
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-  const supabase = createBrowserClient(supabaseUrl, supabaseAnonKey);
-
-  useEffect(() => {
-    const fetchShowcaseItems = async () => {
-      setLoading(true);
-      // Fetch the entire catalog for pagination
-      const { data, error } = await supabase
-        .from('catalog_items')
-        .select('id, sku, title, category, images')
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.error("Error fetching showcase items:", error);
-      } else {
-        setItems(data || []);
-      }
-      setLoading(false);
-    };
-
-    fetchShowcaseItems();
-  }, [supabase]);
 
   // Pagination logic
   const totalPages = Math.ceil(items.length / itemsPerPage);

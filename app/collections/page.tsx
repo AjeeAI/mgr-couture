@@ -5,32 +5,29 @@ import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import { createBrowserClient } from '@supabase/ssr';
-
-type CatalogItem = {
-  id: string;
-  sku: string;
-  title: string;
-  category: string;
-  images: string[];
-  description: string;
-  price?: string;
-};
+import { useCatalog } from "@/lib/queries/catalog";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
+import type { CatalogItem } from "@/lib/types";
 
 const categories = ["All", "Gowns", "Suits", "Traditional"];
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-const supabase = createBrowserClient(supabaseUrl, supabaseAnonKey);
 
 function CollectionsContent() {
   const searchParams = useSearchParams();
   const preselectedSku = searchParams.get('sku');
 
-  const [items, setItems] = useState<CatalogItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: items = [], isLoading: loading } = useCatalog();
   const [activeCategory, setActiveCategory] = useState("All");
-  const [selectedItem, setSelectedItem] = useState<CatalogItem | null>(null);
+  
+  // User selection override state (undefined means use URL parameter if available)
+  const [selectedItemOverride, setSelectedItemOverride] = useState<CatalogItem | null | undefined>(undefined);
+
+  // Derived selected item: user override takes precedence, fallback to URL parameter lookup
+  const selectedItem = selectedItemOverride !== undefined
+    ? selectedItemOverride
+    : (preselectedSku && items.length > 0
+        ? items.find((it) => it.sku.toLowerCase() === preselectedSku.toLowerCase()) || null
+        : null);
+
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   // Inquiry form states
@@ -41,48 +38,22 @@ function CollectionsContent() {
   const [specialRequests, setSpecialRequests] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Fetch catalog items from Supabase database on load
-  useEffect(() => {
-    const fetchCatalog = async () => {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('catalog_items')
-        .select('*')
-        .order('created_at', { ascending: false });
+  const supabase = getSupabaseBrowserClient();
 
-      if (error) {
-        console.error("Error fetching public catalog:", error);
-      } else {
-        const catalogItems = data || [];
-        setItems(catalogItems);
+  const handleSelectItem = (item: CatalogItem | null) => {
+    setSelectedItemOverride(item);
+    setCurrentImageIndex(0);
+    setFullName("");
+    setEmail("");
+    setPhone("");
+    setEventDate("");
+    setSpecialRequests("");
+  };
 
-        // Auto-select garment if SKU was passed in query params (e.g. from homepage showcase)
-        if (preselectedSku) {
-          const match = catalogItems.find(
-            (it) => it.sku.toLowerCase() === preselectedSku.toLowerCase()
-          );
-          if (match) {
-            setSelectedItem(match);
-          }
-        }
-      }
-      setLoading(false);
-    };
-
-    fetchCatalog();
-  }, [preselectedSku]);
-
-  // Prevent background scrolling when the slide-over is open & reset form
+  // Prevent background scrolling when the slide-over is open
   useEffect(() => {
     if (selectedItem) {
       document.body.style.overflow = 'hidden';
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setCurrentImageIndex(0); 
-      setFullName("");
-      setEmail("");
-      setPhone("");
-      setEventDate("");
-      setSpecialRequests("");
     } else {
       document.body.style.overflow = 'unset';
     }
@@ -160,7 +131,7 @@ function CollectionsContent() {
       const whatsappUrl = `https://wa.me/2349065440091?text=${message}`;
 
       // 3. Close slide-over and open WhatsApp handoff
-      setSelectedItem(null);
+      handleSelectItem(null);
       window.open(whatsappUrl, '_blank');
     } catch (err) {
       console.error("Submission failed:", err);
@@ -226,7 +197,7 @@ function CollectionsContent() {
                 <div 
                   key={item.id} 
                   className="group cursor-pointer"
-                  onClick={() => setSelectedItem(item)}
+                  onClick={() => handleSelectItem(item)}
                 >
                   
                   {/* Image Container */}
@@ -286,7 +257,7 @@ function CollectionsContent() {
         className={`fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] transition-opacity duration-500 ${
           selectedItem ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
         }`}
-        onClick={() => setSelectedItem(null)}
+        onClick={() => handleSelectItem(null)}
       ></div>
 
       <div 
@@ -298,7 +269,7 @@ function CollectionsContent() {
           <div className="flex flex-col min-h-full">
             {/* Close Button */}
             <button 
-              onClick={() => setSelectedItem(null)}
+              onClick={() => handleSelectItem(null)}
               className="absolute top-6 right-6 z-20 w-10 h-10 bg-mgr-background/50 backdrop-blur-md rounded-full flex items-center justify-center text-mgr-foreground hover:text-mgr-primary hover:bg-mgr-background transition-colors border border-mgr-primary/20"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">

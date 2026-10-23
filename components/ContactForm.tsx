@@ -2,42 +2,45 @@
 
 import { useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { createClient } from '@supabase/supabase-js';
+import { getSupabaseBrowserClient } from '@/lib/supabase';
+import { useCatalog } from '@/lib/queries/catalog';
 
-// Initialize Supabase Client
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-const supabase = createClient(supabaseUrl, supabaseAnonKey);
-
-// --- MOCK DATA LOOKUP ---
-// In a full production app, you might fetch this from Supabase, 
-// but since we have a mock array, we can look it up here.
-const catalogItems = [
-  { sku: "MGR-EVN-01", title: "The Royal Gown", image: "https://res.cloudinary.com/hewpj3ti/image/upload/v1785046898/dress1_ywli2j.png" },
-  { sku: "MGR-MN-01", title: "The Signature Blazer", image: "https://res.cloudinary.com/hewpj3ti/image/upload/v1785046905/suit1_ihwsty.png" },
-  { sku: "MGR-EVN-02", title: "Midnight Silhouette", image: "https://res.cloudinary.com/hewpj3ti/image/upload/v1785046898/dress1_ywli2j.png" },
-  { sku: "MGR-MN-02", title: "Sovereign Tuxedo", image: "https://res.cloudinary.com/hewpj3ti/image/upload/v1785046905/suit1_ihwsty.png" },
-  { sku: "MGR-CST-01", title: "The Signature Ensemble", image: "https://res.cloudinary.com/hewpj3ti/image/upload/v1785268022/IMG-20260728-WA0086_ron9ol.jpg" },
+// Fallback catalog lookup in case database items are still loading
+const fallbackCatalogItems = [
+  { sku: "MGR-EVN-01", title: "The Royal Gown", images: ["https://res.cloudinary.com/hewpj3ti/image/upload/v1785046898/dress1_ywli2j.png"] },
+  { sku: "MGR-MN-01", title: "The Signature Blazer", images: ["https://res.cloudinary.com/hewpj3ti/image/upload/v1785046905/suit1_ihwsty.png"] },
+  { sku: "MGR-EVN-02", title: "Midnight Silhouette", images: ["https://res.cloudinary.com/hewpj3ti/image/upload/v1785046898/dress1_ywli2j.png"] },
+  { sku: "MGR-MN-02", title: "Sovereign Tuxedo", images: ["https://res.cloudinary.com/hewpj3ti/image/upload/v1785046905/suit1_ihwsty.png"] },
+  { sku: "MGR-CST-01", title: "The Signature Ensemble", images: ["https://res.cloudinary.com/hewpj3ti/image/upload/v1785268022/IMG-20260728-WA0086_ron9ol.jpg"] },
 ];
 
 function FormContent() {
   const searchParams = useSearchParams();
   const prefilledSku = searchParams.get('sku') || ''; 
+
+  const { data: dbItems = [] } = useCatalog();
+  const allCatalog = dbItems.length > 0 ? dbItems : fallbackCatalogItems;
   
   // Look up the full details using the SKU
-  const matchedItem = catalogItems.find(item => item.sku === prefilledSku);
+  const matchedItem = allCatalog.find(
+    item => item.sku.toLowerCase() === prefilledSku.toLowerCase()
+  );
   
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+
+  const supabase = getSupabaseBrowserClient();
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setStatus('loading');
     
     const formData = new FormData(e.currentTarget);
-    const submittedSku = formData.get('sku') as string;
+    const submittedSku = (formData.get('sku') as string) || '';
     
     // Check if they manually typed a SKU or used the prefilled one
-    const itemDetails = catalogItems.find(item => item.sku === submittedSku);
+    const itemDetails = allCatalog.find(
+      item => item.sku.toLowerCase() === submittedSku.toLowerCase()
+    );
 
     const eventDateRaw = formData.get('eventDate') as string;
 
@@ -50,12 +53,11 @@ function FormContent() {
       special_requests: formData.get('requests') || null,
       // Add the extra details if we found a match
       item_title: itemDetails ? itemDetails.title : null,
-      item_image_url: itemDetails ? itemDetails.image : null,
+      item_image_url: itemDetails ? (itemDetails.images?.[0] || null) : null,
       created_at: new Date().toISOString(),
     };
 
-    // Insert into your Supabase 'inquiries' table
-    // *NOTE: Make sure to add `item_title` and `item_image_url` columns to your Supabase table!
+    // Insert into Supabase 'inquiries' table
     const { error } = await supabase.from('inquiries').insert([data]);
 
     if (error) {
@@ -71,7 +73,7 @@ function FormContent() {
       let message = `Hello MGR Couture! I am *${data.full_name}*.\n\nI would like to book a bespoke consultation.`;
       
       if (itemDetails) {
-        message += `\n\n*Inquiry Details:*\nPiece: ${itemDetails.title}\nSKU: ${data.sku_reference}\nReference Image: ${itemDetails.image}`;
+        message += `\n\n*Inquiry Details:*\nPiece: ${itemDetails.title}\nSKU: ${data.sku_reference}\nReference Image: ${itemDetails.images?.[0] || ""}`;
       } else if (data.sku_reference) {
         message += `\n\n*Inquiry Details:*\nCustom Request / SKU: ${data.sku_reference}`;
       }

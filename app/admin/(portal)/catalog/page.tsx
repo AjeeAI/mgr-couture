@@ -1,19 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Image from "next/image";
-import { createBrowserClient } from '@supabase/ssr';
 import ActionModal from "@/components/ui/ActionModal";
-
-type CatalogItem = {
-  id: string;
-  sku: string;
-  title: string;
-  category: string;
-  images: string[];
-  description: string;
-  price?: string;
-};
+import { useCatalog, useInvalidateCatalog } from "@/lib/queries/catalog";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
+import type { CatalogItem } from "@/lib/types";
 
 type ImageItem = {
   id: string;
@@ -22,14 +14,12 @@ type ImageItem = {
 };
 
 export default function AdminCatalogPage() {
-  const [items, setItems] = useState<CatalogItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: items = [], isLoading: loading } = useCatalog();
+  const invalidateCatalog = useInvalidateCatalog();
   
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-
-  const [refreshKey, setRefreshKey] = useState(0);
 
   // Form states
   const [sku, setSku] = useState("");
@@ -60,36 +50,7 @@ export default function AdminCatalogPage() {
     message: '',
   });
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-  const supabase = createBrowserClient(supabaseUrl, supabaseAnonKey);
-
-  useEffect(() => {
-    let ignore = false;
-
-    const loadCatalog = async () => {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('catalog_items')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (!ignore) {
-        if (error) {
-          console.error("Error fetching catalog:", error);
-        } else {
-          setItems(data || []);
-        }
-        setLoading(false);
-      }
-    };
-
-    loadCatalog();
-
-    return () => {
-      ignore = true;
-    };
-  }, [supabase, refreshKey]);
+  const supabase = getSupabaseBrowserClient();
 
   // Handle multiple file selections and create preview blobs
   const handleFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -273,7 +234,7 @@ export default function AdminCatalogPage() {
       if (error) throw new Error(error.message);
 
       setIsModalOpen(false);
-      setRefreshKey((k) => k + 1);
+      await invalidateCatalog();
 
       setModalConfig({
         isOpen: true,
@@ -323,7 +284,7 @@ export default function AdminCatalogPage() {
         message: error.message,
       });
     } else {
-      setRefreshKey((k) => k + 1);
+      await invalidateCatalog();
       setModalConfig({
         isOpen: true,
         type: 'success',

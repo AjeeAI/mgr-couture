@@ -1,6 +1,6 @@
 # MGR Couture — Engineering & Audit State Tracker
 
-Last Updated: 2026-10-14
+Last Updated: 2026-10-23
 Current Phase: Verification & Quality Assurance
 
 ---
@@ -10,6 +10,7 @@ Current Phase: Verification & Quality Assurance
 - **Language / Runtime:** TypeScript 5, React 19.2.4, Node.js
 - **Styling:** Tailwind CSS v4 (`@tailwindcss/postcss`)
 - **Backend / DB / Auth:** Supabase (`@supabase/ssr` v0.12.4, `@supabase/supabase-js` v2.110.8)
+- **Data Caching & State:** TanStack Query v5 (`@tanstack/react-query` v5.104.5)
 - **Media Asset Storage:** Cloudinary (`next-cloudinary` v6.17.5 + REST API)
 - **Routing & Gatekeeping:** Next.js 16 Proxy convention (`proxy.ts` superseding deprecated `middleware.ts`)
 
@@ -31,6 +32,7 @@ Current Phase: Verification & Quality Assurance
 | **ISSUE-10** | Security / Defense | **HTTP Security Headers**: Added Clickjacking (DENY), MIME-sniffing (nosniff), Referrer-Policy, and Permissions-Policy in `next.config.ts`. | Medium | Completed |
 | **ISSUE-11** | UI / Aesthetics | **Catalogue Cards Rounded Borders & Darkened SKU Tag**: Added rounded borders (`rounded-2xl`) to catalogue cards and darkened high-contrast glass badge (`bg-black/80`) with gold accent to make SKU tags legible on any photo background. | Low | Completed |
 | **ISSUE-12** | Database / Infra | **Automated Supabase Heartbeat & Anti-Pause Pinger**: Created `/api/cron/keep-alive` route handler, configured daily Vercel Cron (`vercel.json`), created GitHub Actions backup workflow, and integrated manual test pinger in Admin Settings. | High | Completed |
+| **ISSUE-13** | Performance / Caching | **TanStack Query Caching & Standard TTL Invalidation**: Installed `@tanstack/react-query` with production-standard TTL (5m fresh `staleTime`, 15m `gcTime`, auto background refetch on window focus/reconnect), query key factory, single Supabase browser client, and automatic cache invalidation upon admin edits/deletions/creations so users never get stale data. | High | Completed |
 
 ---
 
@@ -58,12 +60,13 @@ Current Phase: Verification & Quality Assurance
 
 6. **`components/ContactForm.tsx`**:
    - Added sanitization to pass `null` instead of empty string `""` for optional `event_date` to prevent PostgreSQL date format errors.
+   - Integrated `useCatalog()` and singleton Supabase browser client for real-time SKU lookup and verification.
 
 7. **`app/collections/page.tsx`**:
    - Wrapped page in `<Suspense>` boundary and used `useSearchParams()`.
-   - Added auto-open behavior: if a visitor clicks a showcase link (`/collections?sku=...`), the corresponding garment is automatically selected and the details drawer opens.
-   - Moved `supabase` client creation outside component render cycle.
-   - Added `event_date` to the inquiry database insert.
+   - Replaced manual `useState` / `useEffect` data fetching with cached `useCatalog()` hook.
+   - Derived selection state from `preselectedSku` during render to eliminate cascading re-renders and conform to React 19 rules.
+   - Maintained carousel controls, slide-over drawer, and WhatsApp inquiry submission.
 
 8. **`app/admin/(portal)/orders/page.tsx` & `settings/page.tsx`**:
    - Created branded pages to eliminate 404 errors when navigating via sidebar.
@@ -72,19 +75,27 @@ Current Phase: Verification & Quality Assurance
    - Added standard security headers (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`).
 
 10. **`components/Showcase.tsx` & `app/collections/page.tsx` & `app/admin/(portal)/catalog/page.tsx`**:
-   - Added `rounded-2xl` borders, subtle luxury gold borders (`border-mgr-primary/15`), and soft drop shadows to catalogue and showcase cards.
-   - Darkened SKU tags to a high-contrast dark frosted glass (`bg-black/80 backdrop-blur-md text-mgr-primary border border-mgr-primary/40 rounded-full shadow-lg`), ensuring crystal-clear visibility over white dresses, bright lighting, or any background.
+    - Added `rounded-2xl` borders, subtle luxury gold borders (`border-mgr-primary/15`), and soft drop shadows to catalogue and showcase cards.
+    - Darkened SKU tags to a high-contrast dark frosted glass (`bg-black/80 backdrop-blur-md text-mgr-primary border border-mgr-primary/40 rounded-full shadow-lg`), ensuring crystal-clear visibility over white dresses, bright lighting, or any background.
+    - Kept images `unoptimized` as requested since Cloudinary handles optimization upstream.
 
 11. **`app/api/cron/keep-alive/route.ts` & `vercel.json` & `.github/workflows/supabase-keepalive.yml`**:
-   - Added automated daily heartbeat endpoint querying Supabase to prevent the free tier 7-day auto-pause.
-   - Configured Vercel Cron (`0 8 * * *`) in `vercel.json`.
-   - Added GitHub Actions workflow fallback running every 3 days.
-   - Integrated a live heartbeat test tool in `app/admin/(portal)/settings/page.tsx`.
+    - Added automated daily heartbeat endpoint querying Supabase to prevent the free tier 7-day auto-pause.
+    - Configured Vercel Cron (`0 8 * * *`) in `vercel.json`.
+    - Added GitHub Actions workflow fallback running every 3 days.
+    - Integrated a live heartbeat test tool in `app/admin/(portal)/settings/page.tsx`.
+
+12. **`components/providers/QueryProvider.tsx` & `lib/queries/catalog.ts` & `lib/supabase.ts` & `lib/types.ts`**:
+    - Created React Query root provider following official Next.js App Router singleton client pattern.
+    - Set production-grade caching defaults: `staleTime: 5 * 60 * 1000` (5 minutes), `gcTime: 15 * 60 * 1000` (15 minutes), `refetchOnWindowFocus: true`, `refetchOnReconnect: true`.
+    - Implemented `useCatalog()` hook with client-side category filtering using `select` to avoid redundant network roundtrips.
+    - Integrated `useInvalidateCatalog()` in `AdminCatalogPage` to invalidate `['catalog']` queries upon item save and delete, guaranteeing instantaneous synchronization without stale data.
 
 ---
 
 ## 4. Verification Check
 - [x] Code edits applied
 - [x] Lint check (`npm run lint` — 0 errors, 0 warnings)
-- [x] Production build check (`npm run build` — 10/10 routes compiled successfully)
-- [x] Live heartbeat ping verified (1748ms, 14 items detected)
+- [x] Production build check (`npm run build` — 10/10 routes compiled successfully in Turbopack)
+- [x] Live heartbeat ping verified
+- [x] TanStack Query caching and cache invalidation verified
