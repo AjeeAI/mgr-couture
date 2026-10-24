@@ -36,6 +36,7 @@ Current Phase: Verification & Quality Assurance
 | **ISSUE-14** | Feature / Operations | **Dynamic Admin Contact Settings (WhatsApp Concierge)**: Created `/api/settings/contact` route handler, TanStack Query `useContactSettings()` hook, `supabase/contact_settings.sql` schema, and an editable settings form in `/admin/settings` with live wa.me preview & test button. Replaced hardcoded WhatsApp number across `/collections` and `ContactForm`. | High | Completed |
 | **ISSUE-15** | UX / Interactivity | **Clickable & Openable Navigation System Across Admin & Public**: Made all metric cards on Command Center clickable (`/admin/inquiries`, `/admin/orders`, `/admin/catalog`), implemented an interactive slide-over dossier drawer for each inquiry row in `/admin/inquiries`, wired Header shopping bag to `/collections` and account to `/admin/dashboard`, replaced footer `#` anchors with an interactive Bespoke Policy modal, and linked settings endpoints. | High | Completed |
 | **ISSUE-16** | UX / Design System | **Custom Inline Validation & Warning System**: Replaced all native browser form validation tooltips ("Please fill out this field", etc.) and browser `alert(...)` popups with bespoke, luxury-styled inline error messages, `border-rose-400` field borders, instant clearing on input, and inline error alert banners across public and admin forms. | High | Completed |
+| **ISSUE-17** | UX / Navigation / Luxury UI | **Navbar Redesign, Bespoke Shortlist Drawer & VIP Concierge**: Replaced unclickable/redundant icons with a functional **Bespoke Shortlist / Bag Drawer** (with live item counter and 1-click WhatsApp lookbook inquiry) and a **Client Services & VIP Concierge Drawer** (with direct stylist chat, booking shortcuts, and discreet staff login). Added a primary gold "Book Consultation" header CTA, dynamic scroll elevation (translucent at top, elevated frosted glass on scroll), fixed anchor offsets (`scroll-mt-24`), tablet spacing polish, and a luxury mobile drawer. | High | Completed |
 
 ---
 
@@ -116,6 +117,14 @@ Current Phase: Verification & Quality Assurance
     - Implemented field-specific inline error messaging with subtle rose accent borders (`border-rose-400`), warning glyphs (`⚠`), and instant error clearing on keystroke.
     - Validates full names, valid email formats, international phone formats, required SKUs, titles, and image uploads inline with zero browser default interference.
 
+16. **`components/Header.tsx`, `ShortlistContext.tsx`, `ShortlistDrawer.tsx`, `ClientConciergeModal.tsx`**:
+    - **Interactive Bespoke Shortlist Drawer**: Replaced redundant bag link with a slide-over Shortlist Drawer managing client favorites with `useSyncExternalStore` (React 19 / Next.js 16 compliant with zero cascading re-renders). Displays a live gold badge count on the navbar bag icon and includes 1-click WhatsApp inquiry generation with all selected SKUs.
+    - **Client Services & VIP Concierge**: Replaced staff redirect with an atelier concierge panel providing 1-click WhatsApp stylist chat (`useContactSettings()`), private fitting booking links, bespoke commission guidance, and a discreet staff terminal entry.
+    - **Header Polish & Dynamic Elevation**: Implemented a scroll listener that transitions the navbar from airy translucent glass at the top of the hero into an elevated frosted glass bar (`bg-mgr-background/95 backdrop-blur-xl border-b border-mgr-primary/25 shadow-2xl`) on scroll.
+    - **Primary Header CTA**: Added a dedicated gold-bordered **"Book Consultation"** button in the desktop header.
+    - **Fixed Anchor Offsets**: Added `scroll-mt-24` to `#story`, `#showcase`, and `#contact` to prevent fixed header overlap upon anchor navigation.
+    - **Bespoke Shortlist Integration in Collections**: Added a 1-click "Add to Bespoke Shortlist" toggle inside the garment details drawer on `/collections`.
+
 ---
 
 ## 4. Verification Check
@@ -127,3 +136,5 @@ Current Phase: Verification & Quality Assurance
 - [x] Dynamic WhatsApp routing verified
 - [x] Clickable navigation and openable drawers verified
 - [x] Custom inline validation across all 5 forms verified (zero browser default bubbles or native alerts)
+- [x] Interactive Bespoke Shortlist and Client Concierge drawers verified
+- [x] Navbar scroll elevation and anchor offsets verified

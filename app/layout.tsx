@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import QueryProvider from "@/components/providers/QueryProvider";
+import { ShortlistProvider } from "@/components/providers/ShortlistContext";
 import "./globals.css";
 
 const inter = Inter({
@@ -30,7 +31,9 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <QueryProvider>
-          {children}
+          <ShortlistProvider>
+            {children}
+          </ShortlistProvider>
         </QueryProvider>
       </body>
     </html>

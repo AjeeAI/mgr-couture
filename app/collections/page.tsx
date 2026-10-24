@@ -7,6 +7,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { useCatalog } from "@/lib/queries/catalog";
 import { useContactSettings } from "@/lib/queries/settings";
+import { useShortlist } from "@/components/providers/ShortlistContext";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import type { CatalogItem } from "@/lib/types";
 
@@ -18,6 +19,7 @@ function CollectionsContent() {
 
   const { data: items = [], isLoading: loading } = useCatalog();
   const { whatsappNumber } = useContactSettings();
+  const { toggleShortlist, isInShortlist } = useShortlist();
   const [activeCategory, setActiveCategory] = useState("All");
   
   // User selection override state (undefined means use URL parameter if available)
@@ -385,8 +387,28 @@ function CollectionsContent() {
                 </p>
               )}
               
-              <div className="space-y-4 font-body text-sm text-mgr-text-neutral leading-relaxed mb-8">
+              <div className="space-y-4 font-body text-sm text-mgr-text-neutral leading-relaxed mb-6">
                 <p>{selectedItem.description}</p>
+              </div>
+
+              {/* Bespoke Shortlist & Bag Action */}
+              <div className="mb-8">
+                <button
+                  type="button"
+                  onClick={() => toggleShortlist(selectedItem)}
+                  className={`w-full py-3.5 px-4 font-body text-xs uppercase tracking-widest font-semibold flex items-center justify-center gap-2.5 border transition-all rounded-sm cursor-pointer ${
+                    isInShortlist(selectedItem.id)
+                      ? "bg-mgr-primary text-mgr-background border-mgr-primary shadow-gold"
+                      : "bg-mgr-primary/10 border-mgr-primary/30 text-mgr-primary hover:bg-mgr-primary/20"
+                  }`}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill={isInShortlist(selectedItem.id) ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                    <path d="M3 6h18" />
+                    <path d="M16 10a4 4 0 0 1-8 0" />
+                  </svg>
+                  <span>{isInShortlist(selectedItem.id) ? "Shortlisted in Bag ✓" : "Add to Bespoke Shortlist"}</span>
+                </button>
               </div>
 
               {/* Inquiry Form with Custom Inline Validation */}

@@ -16,7 +16,7 @@ export default function Home() {
         <Showcase />
         
         {/* Contact & Inquiries Section */}
-        <section className="py-[120px] px-6 md:px-20 bg-mgr-surface relative overflow-hidden" id="contact">
+        <section className="py-[120px] px-6 md:px-20 bg-mgr-surface relative overflow-hidden scroll-mt-24" id="contact">
           
           {/* Ambient Glow Effects */}
           <div className="absolute inset-0 pointer-events-none">

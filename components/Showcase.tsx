@@ -23,7 +23,7 @@ export default function Showcase() {
   };
 
   return (
-    <section className="py-[120px] px-6 md:px-20 bg-mgr-background overflow-hidden" id="showcase">
+    <section className="py-[120px] px-6 md:px-20 bg-mgr-background overflow-hidden scroll-mt-24" id="showcase">
       <div className="max-w-[1440px] mx-auto">
         
         {/* Section Header */}
