@@ -1,12 +1,17 @@
 /**
  * Draped silk, drawn with WebGL2. The folds are a height field lit like satin:
  * highlights run along each fold, with navy threads one way and gold the other.
- * A small ripple simulation lets the cursor push the cloth around.
+ * A small ripple simulation lets a cursor or finger push the cloth around.
  */
 
-const GRID_W = 160;
-const GRID_H = 80;
+// Ripple points, shared out to suit the screen so ripples stay round on a tall phone
+const GRID_POINTS = 12_800;
 const STEP_MS = 1000 / 60;
+
+// A gust is a soft band of wind that crosses the cloth from left to right
+const GUST_STEPS = 190;
+const GUST_WIDTH = 0.17;
+const GUST_PUSH = 0.0026;
 
 const VERTEX = `#version 300 es
 void main() {
@@ -39,33 +44,49 @@ float noise(vec2 p) {
              mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
 }
 
-// Folds gather beyond the top right corner and open out towards the floor
-float gather(float y) {
-  return mix(-0.10, -0.75, smoothstep(-0.2, 1.2, y)) + 0.012 * sin(y * 4.0 - uPhase);
+// The cloth hangs from beyond the top right corner and falls open towards the
+// floor, so every fold leans the same way, more so on the left
+float along(vec2 uv) {
+  float lean = smoothstep(-0.3, 1.25, uv.y);
+  float from = mix(-0.15, -0.95, lean) + 0.012 * sin(uv.y * 4.0 - uPhase);
+  return (uv.x - from) / (1.45 - from);
 }
 
-// Round crest, narrow valley: the profile of hanging cloth
+// One fold per unit: broad round crest, narrower soft valley, leaning to one side
 float fold(float x, float softness) {
+  x += 0.07 * sin(6.28318 * x);
   float s = sin(3.14159 * x);
   return sqrt(s * s + softness);
 }
 
+// Slow drift between 0 and 1 that never repeats visibly
+float drift(float a, float b) {
+  return 0.5 + 0.25 * sin(a * 1.31 + b * 1.7 + 0.6) + 0.25 * sin(a * 0.73 - b * 2.3 + 2.1);
+}
+
 float heightAt(vec2 uv) {
-  float e = gather(uv.y);
-  float s = (uv.x - e) / (1.0 - e);
+  float s = along(uv);
   float wave = texture(uWave, uv).r;
 
   // Same fold width whatever the shape of the screen
-  float folds = 6.6 * clamp(uSize.x / uSize.y, 0.5, 2.6);
-  float warp = 0.85 * noise(vec2(s * folds * 0.42, uv.y * 1.3 + 0.10 * uPhase))
-             + 0.10 * sin(uv.y * 3.2 - uPhase + s * 4.0);
-  float q = s * folds + warp + wave * 0.35;
+  float folds = 9.0 * clamp(uSize.x / uSize.y, 0.5, 2.6);
+  float t = s * folds;
+  // Uneven spacing with gentle slopes: steeper ones open a gap between two folds.
+  // Neighbours share the same curve, as they do in one piece of cloth.
+  float q = t + wave * 0.35
+          + 0.26 * sin(t * 0.61 + uv.y * 0.9 + 0.10 * uPhase)
+          + 0.15 * sin(t * 1.43 - uv.y * 1.3 + 2.0)
+          + 0.10 * sin(uv.y * 2.6 - uPhase + t * 0.25);
 
-  float big = fold(q, 0.03) * mix(0.55, 1.0, noise(vec2(q * 0.8, uv.y * 1.4)));
-  float small = fold(q * 2.1 + 1.6 * noise(vec2(s * folds, uv.y * 2.0)), 0.12) * 0.22;
-  // Slack cloth pulling diagonally between the folds
-  float slack = noise(vec2(s * folds * 0.55 + uv.y * 2.4, uv.y * 3.0 - s * 1.5)) * 0.55;
-  return big * mix(0.65, 1.05, uv.y) + small + slack + wave * 0.5;
+  // Folds swell and fade along their length, so some melt into the next
+  float body = mix(0.66, 1.0, drift(t * 1.9, uv.y * 1.5));
+  float big = fold(q, 0.09) * body;
+  // Fine creases, tight where the cloth is gathered and smoothed out lower down
+  float creases = fold(q * 2.0 + 0.35 + 0.5 * sin(t * 0.9 + uv.y * 2.2), 0.16)
+                * 0.26 * drift(t * 1.1 + 4.0, uv.y * 2.4) * mix(1.15, 0.45, uv.y);
+  // Wide, shallow billows under everything
+  float billow = 0.15 * sin(t * 0.47 - uv.y * 2.1 + 1.0) + 0.10 * sin(t * 0.9 + uv.y * 4.3);
+  return big * mix(0.75, 1.1, uv.y) + creases + billow + 0.30 + wave * 0.5;
 }
 
 void main() {
@@ -83,8 +104,8 @@ void main() {
   vec3 light = normalize(vec3(-0.55, 0.50, 0.68));
   vec3 fill = normalize(vec3(0.75, 0.10, 0.55));
   vec3 view = vec3(0.0, 0.0, 1.0);
-  vec3 along = normalize(vec3(0.10, 1.0, 0.0) - n * dot(vec3(0.10, 1.0, 0.0), n));
-  vec3 across = cross(n, along);
+  vec3 warpDir = normalize(vec3(0.10, 1.0, 0.0) - n * dot(vec3(0.10, 1.0, 0.0), n));
+  vec3 across = cross(n, warpDir);
 
   // Silk: long slubs in the thread, finer than the folds
   float slub = noise(vec2(px.x * 0.05, px.y * 0.9) / unit) - 0.5;
@@ -92,20 +113,26 @@ void main() {
 
   vec3 hv = normalize(light + view);
   float hn = max(dot(hv, n), 0.05);
-  float a = dot(hv, along) / 0.62, b = dot(hv, across) / 0.21;
+  float a = dot(hv, warpDir) / 0.62, b = dot(hv, across) / 0.21;
   float satin = exp(-(a * a + b * b) / (hn * hn));
+  // The bright line where a fold turns straight to the light
+  float gleam = satin * exp(-b * b * 3.5 / (hn * hn));
   vec3 hf = normalize(fill + view);
   float hfn = max(dot(hf, n), 0.05);
-  a = dot(hf, along) / 0.70; b = dot(hf, across) / 0.26;
+  a = dot(hf, warpDir) / 0.70; b = dot(hf, across) / 0.26;
   float rim = exp(-(a * a + b * b) / (hfn * hfn));
 
   float diffuse = max(dot(n, light) * 0.75 + 0.25, 0.0);
   float valley = smoothstep(0.25, 1.15, h);
   float grazing = pow(1.0 - n.z, 1.6);
 
+  // Gold thread catches the light in some places and not others
+  float t = along(uv) * 14.0;
+  float gilt = mix(0.40, 1.0, drift(t * 0.8 + 1.5, uv.y * 1.6));
+
   vec3 color = NAVY * (0.35 + 1.5 * diffuse);
-  color += BLUE * satin * 0.46 * (1.0 + 0.22 * slub + 0.22 * thread);
-  color += GOLD * rim * 0.30 * (1.0 + 0.25 * slub + 0.20 * thread);
+  color += BLUE * (satin * 0.36 + gleam * 0.26) * (1.0 + 0.22 * slub + 0.22 * thread);
+  color += GOLD * rim * 0.30 * gilt * (1.0 + 0.25 * slub + 0.20 * thread);
   color += GOLD * grazing * 0.10;
   color *= mix(0.30, 1.0, valley);
 
@@ -117,10 +144,12 @@ void main() {
 
 export interface SilkDrape {
   resize(width: number, height: number): void;
-  /** Pushes the cloth at a point (0..1 across the canvas) with the pointer's movement. */
+  /** Pushes the cloth at a point (0..1 across the canvas) with the pointer's or finger's movement. */
   brush(x: number, y: number, strength: number): void;
   /** Lets a light breeze through. 0..1. */
   stir(amount: number): void;
+  /** Sends one gust of wind across the cloth. 0..1. */
+  gust(strength: number): void;
   /** Advances by `ms` and draws. Returns false once the cloth is at rest. */
   frame(ms: number): boolean;
   dispose(): void;
@@ -152,34 +181,64 @@ export function createSilkDrape(canvas: HTMLCanvasElement): SilkDrape | null {
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
 
-  const texture = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R16F, GRID_W, GRID_H);
-  for (const [key, value] of [
-    [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
-    [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
-  ]) gl.texParameteri(gl.TEXTURE_2D, key, value);
+  let texture: WebGLTexture | null = null;
+  let gridW = 0;
+  let gridH = 0;
+  let height = new Float32Array(0);
+  let speed = new Float32Array(0);
 
-  const height = new Float32Array(GRID_W * GRID_H);
-  const speed = new Float32Array(GRID_W * GRID_H);
+  const setGrid = (aspect: number) => {
+    const w = Math.round(Math.min(200, Math.max(64, Math.sqrt(GRID_POINTS * aspect))));
+    if (w === gridW) return;
+    gridW = w;
+    gridH = Math.round(GRID_POINTS / w);
+    height = new Float32Array(gridW * gridH);
+    speed = new Float32Array(gridW * gridH);
+    gl.deleteTexture(texture);
+    texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R16F, gridW, gridH);
+    for (const [key, value] of [
+      [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+    ]) gl.texParameteri(gl.TEXTURE_2D, key, value);
+  };
   let phase = 0;
   let sway = 0;
   let pending = 0;
+  let gustStep = GUST_STEPS;
+  let gustStrength = 0;
+  let gustShape = 0;
+
+  const blow = () => {
+    const front = -0.4 + (1.8 * gustStep++) / GUST_STEPS;
+    for (let y = 1; y < gridH; y++) {
+      const v = y / gridH;
+      // Leans and billows, and pushes hardest where the cloth hangs free
+      const lean = front - 0.22 * v + 0.07 * Math.sin(v * 5 + gustShape);
+      const push = gustStrength * GUST_PUSH * (0.25 + 0.75 * v) * (1 + 0.45 * Math.sin(v * 8 - gustStep * 0.07 + gustShape));
+      for (let x = 0; x < gridW; x++) {
+        const d = (x / gridW - lean) / GUST_WIDTH;
+        if (d > -2.5 && d < 2.5) speed[y * gridW + x] -= push * Math.exp(-d * d);
+      }
+    }
+  };
 
   // Damped wave equation; the top row is held still, as if pinned to a rail.
   const step = () => {
     let peak = 0;
-    for (let y = 1; y < GRID_H; y++) {
-      const below = y < GRID_H - 1 ? GRID_W : 0;
-      for (let x = 0; x < GRID_W; x++) {
-        const i = y * GRID_W + x;
+    if (gustStep < GUST_STEPS) blow();
+    for (let y = 1; y < gridH; y++) {
+      const below = y < gridH - 1 ? gridW : 0;
+      for (let x = 0; x < gridW; x++) {
+        const i = y * gridW + x;
         const left = x > 0 ? height[i - 1] : height[i];
-        const right = x < GRID_W - 1 ? height[i + 1] : height[i];
-        const pull = (left + right + height[i - GRID_W] + height[i + below]) * 0.25 - height[i];
+        const right = x < gridW - 1 ? height[i + 1] : height[i];
+        const pull = (left + right + height[i - gridW] + height[i + below]) * 0.25 - height[i];
         speed[i] = (speed[i] + pull * 0.42 - height[i] * 0.0025) * 0.968;
       }
     }
-    for (let i = GRID_W; i < height.length; i++) {
+    for (let i = gridW; i < height.length; i++) {
       height[i] += speed[i];
       peak = Math.max(peak, Math.abs(height[i]), Math.abs(speed[i]) * 8);
     }
@@ -193,20 +252,26 @@ export function createSilkDrape(canvas: HTMLCanvasElement): SilkDrape | null {
       canvas.width = width;
       canvas.height = heightPx;
       gl.viewport(0, 0, width, heightPx);
+      setGrid(width / heightPx);
     },
     brush(x, y, strength) {
-      const cx = x * GRID_W;
-      const cy = y * GRID_H;
+      const cx = x * gridW;
+      const cy = y * gridH;
       const reach = 14;
-      for (let gy = Math.max(1, Math.floor(cy - reach)); gy < Math.min(GRID_H, cy + reach); gy++) {
-        for (let gx = Math.max(0, Math.floor(cx - reach)); gx < Math.min(GRID_W, cx + reach); gx++) {
+      for (let gy = Math.max(1, Math.floor(cy - reach)); gy < Math.min(gridH, cy + reach); gy++) {
+        for (let gx = Math.max(0, Math.floor(cx - reach)); gx < Math.min(gridW, cx + reach); gx++) {
           const d = (gx - cx) ** 2 + (gy - cy) ** 2;
-          speed[gy * GRID_W + gx] -= strength * Math.exp(-d / 38);
+          speed[gy * gridW + gx] -= strength * Math.exp(-d / 38);
         }
       }
     },
     stir(amount) {
       sway = Math.min(1, sway + amount);
+    },
+    gust(strength) {
+      gustStep = 0;
+      gustStrength = strength;
+      gustShape = Math.random() * 6.28;
     },
     frame(ms) {
       pending = Math.min(pending + ms, STEP_MS * 4);
@@ -215,11 +280,11 @@ export function createSilkDrape(canvas: HTMLCanvasElement): SilkDrape | null {
         peak = step();
         pending -= STEP_MS;
       }
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GRID_W, GRID_H, gl.RED, gl.FLOAT, height);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gridW, gridH, gl.RED, gl.FLOAT, height);
       gl.uniform2f(uSize, canvas.width, canvas.height);
       gl.uniform1f(uPhase, phase);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      return peak > 0.004 || sway > 0.015;
+      return peak > 0.004 || sway > 0.015 || gustStep < GUST_STEPS;
     },
     dispose() {
       gl.deleteTexture(texture);
