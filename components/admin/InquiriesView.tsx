@@ -2,359 +2,198 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { Inquiry } from "@/lib/types";
+import { useRouter } from "next/navigation";
+import ActionModal, { type ActionModalState } from "@/components/ui/ActionModal";
+import Drawer from "@/components/ui/Drawer";
+import { ChatIcon, MailIcon } from "@/components/ui/icons";
+import { errorMessage, formatDate, whatsappLink } from "@/lib/format";
+import { garmentPath } from "@/lib/garment";
+import { matchPieces } from "@/lib/inquiry";
+import { useCatalog } from "@/lib/queries/catalog";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
+import { INQUIRY_STATUSES, STATUS_LABELS, type Inquiry, type InquiryStatus } from "@/lib/types";
 
-interface InquiriesViewProps {
-  inquiries: Inquiry[];
+const TONES: Record<InquiryStatus, string> = {
+  new: "bg-sky-500/15 text-sky-300 border-sky-500/40",
+  contacted: "bg-amber-500/15 text-amber-300 border-amber-500/40",
+  in_production: "bg-violet-500/15 text-violet-300 border-violet-500/40",
+  completed: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
+  archived: "bg-slate-500/15 text-slate-300 border-slate-500/40",
+};
+
+function StatusBadge({ status }: { status: InquiryStatus }) {
+  return <span className={`inline-block px-2.5 py-1 rounded-full border font-body text-xs whitespace-nowrap ${TONES[status]}`}>{STATUS_LABELS[status]}</span>;
 }
 
-export default function InquiriesView({ inquiries }: InquiriesViewProps) {
-  const [selectedInquiry, setSelectedInquiry] = useState<Inquiry | null>(null);
+interface Props {
+  inquiries: Inquiry[];
+  /** Statuses offered as filters. Orders passes only the production stages. */
+  statuses?: readonly InquiryStatus[];
+  /** False until supabase/setup.sql has added the status column. */
+  tracking: boolean;
+  initialId?: string;
+  emptyText: string;
+}
 
-  const formatDate = (dateString: string | null | undefined) => {
-    if (!dateString) return "Not specified";
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return dateString;
-    return new Intl.DateTimeFormat('en-US', { 
-      month: 'short', 
-      day: '2-digit', 
-      year: 'numeric' 
-    }).format(date);
+export default function InquiriesView({ inquiries, statuses = INQUIRY_STATUSES, tracking, initialId, emptyText }: Props) {
+  const router = useRouter();
+  const { data: catalog = [] } = useCatalog();
+  const [openId, setOpenId] = useState<string | null>(initialId ?? null);
+  const [lastId, setLastId] = useState(openId);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<InquiryStatus | "all">("all");
+  const [saving, setSaving] = useState(false);
+  const [modal, setModal] = useState<ActionModalState | null>(null);
+
+  const open = (id: string) => {
+    setOpenId(id);
+    setLastId(id);
   };
 
-  const getCleanPhone = (phone: string | null | undefined) => {
-    if (!phone) return "";
-    return phone.replace(/[^0-9]/g, '');
+  const pieceName = (inquiry: Inquiry) =>
+    (inquiry.sku_reference && matchPieces(inquiry.sku_reference, catalog).map((p) => p.title).join(", ")) ||
+    inquiry.sku_reference ||
+    "General consultation";
+
+  const term = search.trim().toLowerCase();
+  const searched = inquiries.filter((i) =>
+    !term || [i.full_name, i.email, i.phone, i.sku_reference, i.special_requests, pieceName(i)].some((v) => v?.toLowerCase().includes(term))
+  );
+  const visible = searched.filter((i) => filter === "all" || i.status === filter);
+  // Kept after closing so the panel does not empty while it slides away
+  const selected = inquiries.find((i) => i.id === lastId);
+
+  const setStatus = async (inquiry: Inquiry, status: InquiryStatus) => {
+    setSaving(true);
+    try {
+      const { data, error } = await getSupabaseBrowserClient().from("inquiries").update({ status }).eq("id", inquiry.id).select("id");
+      if (error) throw new Error(error.message);
+      // Access rules hide rows rather than raising an error
+      if (!data?.length) throw new Error("The change was not saved. Your account may not have staff access.");
+      router.refresh();
+    } catch (err) {
+      setModal({ type: "error", title: "Status not updated", message: errorMessage(err) });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <div>
-      {/* Data Table */}
-      <div className="bg-mgr-surface border border-mgr-primary/10 rounded-2xl shadow-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-mgr-primary/20 bg-mgr-background/50">
-                <th className="p-6 font-body text-[10px] text-mgr-text-neutral tracking-[0.2em] uppercase whitespace-nowrap">Date Received</th>
-                <th className="p-6 font-body text-[10px] text-mgr-text-neutral tracking-[0.2em] uppercase whitespace-nowrap">Client Details</th>
-                <th className="p-6 font-body text-[10px] text-mgr-text-neutral tracking-[0.2em] uppercase whitespace-nowrap">Inquiry / SKU</th>
-                <th className="p-6 font-body text-[10px] text-mgr-text-neutral tracking-[0.2em] uppercase min-w-[240px]">Special Requests</th>
-                <th className="p-6 font-body text-[10px] text-mgr-text-neutral tracking-[0.2em] uppercase text-right whitespace-nowrap">Actions</th>
-              </tr>
-            </thead>
-            
-            <tbody className="divide-y divide-mgr-primary/10">
-              {inquiries.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="p-16 text-center">
-                    <p className="font-body text-mgr-text-neutral mb-2">No inquiries found in the database.</p>
-                    <p className="font-body text-xs text-mgr-primary tracking-widest uppercase">Awaiting your first client inquiry.</p>
-                  </td>
-                </tr>
-              ) : (
-                inquiries.map((inquiry) => {
-                  const cleanPhone = getCleanPhone(inquiry.phone);
-                  return (
-                    <tr 
-                      key={inquiry.id} 
-                      onClick={() => setSelectedInquiry(inquiry)}
-                      className="hover:bg-mgr-primary/5 transition-colors group cursor-pointer"
-                    >
-                      
-                      {/* Date */}
-                      <td className="p-6 align-top whitespace-nowrap">
-                        <p className="font-body text-sm text-mgr-foreground font-mono">
-                          {formatDate(inquiry.created_at)}
-                        </p>
-                        {inquiry.event_date && (
-                          <div className="font-body text-[10px] text-mgr-primary tracking-widest uppercase mt-2">
-                            <span className="text-mgr-text-neutral/50 block">Event Date:</span>
-                            <span className="font-semibold">{formatDate(inquiry.event_date)}</span>
-                          </div>
-                        )}
-                      </td>
-
-                      {/* Client Details */}
-                      <td className="p-6 align-top">
-                        <p className="font-display text-lg text-mgr-foreground mb-1 group-hover:text-mgr-primary transition-colors">
-                          {inquiry.full_name}
-                        </p>
-                        <div className="flex flex-col gap-1 font-body text-xs text-mgr-text-neutral">
-                          {inquiry.email && (
-                            <a 
-                              href={`mailto:${inquiry.email}`} 
-                              onClick={(e) => e.stopPropagation()}
-                              className="hover:text-mgr-primary transition-colors underline decoration-mgr-primary/20"
-                            >
-                              {inquiry.email}
-                            </a>
-                          )}
-                          {cleanPhone ? (
-                            <a 
-                              href={`https://wa.me/${cleanPhone}`} 
-                              target="_blank" 
-                              rel="noopener noreferrer" 
-                              onClick={(e) => e.stopPropagation()}
-                              className="text-emerald-400 hover:text-emerald-300 transition-colors flex items-center gap-1 font-mono text-[11px]"
-                            >
-                              <span>WhatsApp:</span> {inquiry.phone}
-                            </a>
-                          ) : (
-                            <span className="text-mgr-text-neutral/50 italic text-[11px]">No phone</span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Inquiry / SKU */}
-                      <td className="p-6 align-top">
-                        {inquiry.item_title ? (
-                          <div>
-                            <p className="font-body text-sm text-mgr-foreground mb-1.5 font-medium">
-                              {inquiry.item_title}
-                            </p>
-                            {inquiry.sku_reference && (
-                              <Link
-                                href={`/collections?sku=${encodeURIComponent(inquiry.sku_reference)}`}
-                                target="_blank"
-                                onClick={(e) => e.stopPropagation()}
-                                className="inline-flex items-center gap-1 font-body text-[10px] border border-mgr-primary/40 bg-black/60 px-2.5 py-1 text-mgr-primary uppercase tracking-wider rounded hover:bg-mgr-primary hover:text-mgr-background transition-all"
-                                title="Open piece in Archive"
-                              >
-                                {inquiry.sku_reference} ↗
-                              </Link>
-                            )}
-                          </div>
-                        ) : inquiry.sku_reference ? (
-                          <Link
-                            href={`/collections?sku=${encodeURIComponent(inquiry.sku_reference)}`}
-                            target="_blank"
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1 font-body text-[10px] border border-mgr-primary/40 bg-black/60 px-2.5 py-1 text-mgr-primary uppercase tracking-wider rounded hover:bg-mgr-primary hover:text-mgr-background transition-all"
-                            title="Open piece in Archive"
-                          >
-                            {inquiry.sku_reference} ↗
-                          </Link>
-                        ) : (
-                          <span className="font-body text-[10px] text-mgr-text-neutral tracking-widest uppercase italic bg-mgr-background/50 px-2.5 py-1 rounded border border-mgr-primary/10">
-                            General Inquiry
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Special Requests */}
-                      <td className="p-6 align-top">
-                        <p className="font-body text-sm text-mgr-text-neutral leading-relaxed line-clamp-2 group-hover:line-clamp-none transition-all">
-                          {inquiry.special_requests || <span className="italic opacity-50">No additional notes provided.</span>}
-                        </p>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="p-6 align-top text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
-                          {cleanPhone && (
-                            <a
-                              href={`https://wa.me/${cleanPhone}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              className="px-3 py-1.5 bg-emerald-950/60 text-emerald-300 border border-emerald-500/30 rounded font-body text-[10px] uppercase tracking-wider hover:bg-emerald-900 transition-colors"
-                              title="Chat on WhatsApp"
-                            >
-                              WhatsApp
-                            </a>
-                          )}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedInquiry(inquiry);
-                            }}
-                            className="px-3 py-1.5 bg-mgr-primary/10 text-mgr-primary border border-mgr-primary/30 rounded font-body text-[10px] uppercase tracking-wider hover:bg-mgr-primary hover:text-mgr-background transition-all"
-                          >
-                            Open Details &rarr;
-                          </button>
-                        </div>
-                      </td>
-
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+      {inquiries.length > 0 && (
+        <div className="mb-6 flex flex-col lg:flex-row lg:items-center gap-4">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search inquiries"
+            placeholder="Search name, phone, piece..."
+            className="w-full lg:max-w-xs min-h-11 px-4 rounded-lg bg-mgr-surface border border-mgr-primary/25 font-body text-base text-mgr-foreground placeholder:text-mgr-text-neutral/70"
+          />
+          {tracking && (
+            <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
+              {(["all", ...statuses] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setFilter(s)}
+                  aria-pressed={filter === s}
+                  className={`min-h-10 px-4 rounded-full border font-body text-sm ${
+                    filter === s ? "bg-mgr-primary text-mgr-background border-mgr-primary font-semibold" : "border-mgr-primary/25 text-mgr-text-neutral hover:text-mgr-foreground"
+                  }`}
+                >
+                  {s === "all" ? "All" : STATUS_LABELS[s]} {s === "all" ? searched.length : searched.filter((i) => i.status === s).length}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-      </div>
+      )}
 
-      {/* --- INQUIRY DETAILS SLIDE-OVER DRAWER --- */}
-      <div 
-        className={`fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] transition-opacity duration-300 ${
-          selectedInquiry ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
-        }`}
-        onClick={() => setSelectedInquiry(null)}
-      ></div>
-
-      <div 
-        className={`fixed top-0 right-0 h-full w-full md:w-[540px] bg-mgr-surface z-[101] shadow-2xl transform transition-transform duration-500 ease-out flex flex-col border-l border-mgr-primary/20 overflow-y-auto ${
-          selectedInquiry ? "translate-x-0" : "translate-x-full"
-        }`}
-      >
-        {selectedInquiry && (
-          <div className="flex flex-col min-h-full p-8 md:p-10">
-            
-            {/* Header & Close Button */}
-            <div className="flex items-center justify-between pb-6 border-b border-mgr-primary/15 mb-8">
-              <div>
-                <span className="font-body text-[10px] text-mgr-primary uppercase tracking-[0.25em] font-semibold">
-                  Client Dossier
-                </span>
-                <h2 className="font-display text-2xl md:text-3xl text-mgr-foreground mt-1">
-                  {selectedInquiry.full_name}
-                </h2>
-              </div>
-
-              <button 
-                onClick={() => setSelectedInquiry(null)}
-                className="w-10 h-10 bg-mgr-background/80 hover:bg-mgr-background rounded-full flex items-center justify-center text-mgr-foreground hover:text-mgr-primary transition-colors border border-mgr-primary/20 cursor-pointer"
-                aria-label="Close dossier"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-              </button>
-            </div>
-
-            {/* Quick Action Contact Hub */}
-            <div className="grid grid-cols-2 gap-4 mb-8">
-              {selectedInquiry.phone ? (
-                <a
-                  href={`https://wa.me/${getCleanPhone(selectedInquiry.phone)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-4 bg-emerald-950/40 border border-emerald-500/40 rounded-xl flex flex-col items-center justify-center text-center hover:bg-emerald-900/50 transition-all group"
-                >
-                  <span className="font-body text-[10px] text-emerald-400 uppercase tracking-widest mb-1">
-                    WhatsApp Chat
-                  </span>
-                  <span className="font-mono text-xs text-white group-hover:underline">
-                    {selectedInquiry.phone}
-                  </span>
-                </a>
-              ) : (
-                <div className="p-4 bg-mgr-background/40 border border-mgr-primary/10 rounded-xl text-center opacity-50">
-                  <span className="font-body text-[10px] text-mgr-text-neutral uppercase tracking-widest">
-                    No Phone Provided
-                  </span>
-                </div>
-              )}
-
-              {selectedInquiry.email ? (
-                <a
-                  href={`mailto:${selectedInquiry.email}`}
-                  className="p-4 bg-mgr-primary/10 border border-mgr-primary/30 rounded-xl flex flex-col items-center justify-center text-center hover:bg-mgr-primary/20 transition-all group"
-                >
-                  <span className="font-body text-[10px] text-mgr-primary uppercase tracking-widest mb-1">
-                    Send Email
-                  </span>
-                  <span className="font-body text-xs text-white truncate max-w-full group-hover:underline">
-                    {selectedInquiry.email}
-                  </span>
-                </a>
-              ) : (
-                <div className="p-4 bg-mgr-background/40 border border-mgr-primary/10 rounded-xl text-center opacity-50">
-                  <span className="font-body text-[10px] text-mgr-text-neutral uppercase tracking-widest">
-                    No Email Provided
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Inquiry Details Grid */}
-            <div className="space-y-6 flex-grow">
-              
-              {/* Date Metadata */}
-              <div className="grid grid-cols-2 gap-6 p-4 bg-mgr-background/40 border border-mgr-primary/10 rounded-xl">
-                <div>
-                  <span className="block font-body text-[10px] text-mgr-text-neutral uppercase tracking-widest mb-1">
-                    Date Received
-                  </span>
-                  <span className="font-body text-xs text-mgr-foreground font-mono">
-                    {formatDate(selectedInquiry.created_at)}
-                  </span>
-                </div>
-                <div>
-                  <span className="block font-body text-[10px] text-mgr-text-neutral uppercase tracking-widest mb-1">
-                    Target Event Date
-                  </span>
-                  <span className="font-body text-xs text-mgr-primary font-semibold font-mono">
-                    {formatDate(selectedInquiry.event_date)}
-                  </span>
-                </div>
-              </div>
-
-              {/* Garment Piece & SKU */}
-              <div className="p-5 bg-mgr-background/40 border border-mgr-primary/10 rounded-xl">
-                <span className="block font-body text-[10px] text-mgr-primary uppercase tracking-widest mb-2 font-semibold">
-                  Garment Selection
-                </span>
-                
-                {selectedInquiry.item_title || selectedInquiry.sku_reference ? (
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <h4 className="font-display text-lg text-mgr-foreground mb-1">
-                        {selectedInquiry.item_title || "Bespoke Commission"}
-                      </h4>
-                      {selectedInquiry.sku_reference && (
-                        <span className="font-mono text-xs text-mgr-primary bg-black/60 px-2 py-0.5 rounded border border-mgr-primary/30">
-                          {selectedInquiry.sku_reference}
-                        </span>
-                      )}
-                    </div>
-
-                    {selectedInquiry.sku_reference && (
-                      <Link
-                        href={`/collections?sku=${encodeURIComponent(selectedInquiry.sku_reference)}`}
-                        target="_blank"
-                        className="px-4 py-2 bg-mgr-primary/15 text-mgr-primary border border-mgr-primary/40 rounded font-body text-xs uppercase tracking-wider hover:bg-mgr-primary hover:text-mgr-background transition-all whitespace-nowrap"
-                      >
-                        Open Piece ↗
-                      </Link>
-                    )}
-                  </div>
-                ) : (
-                  <p className="font-body text-xs text-mgr-text-neutral italic">
-                    General Bespoke Atelier Consultation (No specific catalogue piece referenced)
-                  </p>
-                )}
-              </div>
-
-              {/* Special Requests / Timeline Notes */}
-              <div className="p-5 bg-mgr-background/40 border border-mgr-primary/10 rounded-xl">
-                <span className="block font-body text-[10px] text-mgr-text-neutral uppercase tracking-widest mb-2">
-                  Client Notes & Special Requests
-                </span>
-                <p className="font-body text-sm text-mgr-foreground leading-relaxed whitespace-pre-line">
-                  {selectedInquiry.special_requests || "No additional requests recorded for this inquiry."}
-                </p>
-              </div>
-
-            </div>
-
-            {/* Bottom Dismiss Button */}
-            <div className="pt-8 border-t border-mgr-primary/15 mt-8 flex justify-end">
+      {visible.length === 0 ? (
+        <p className="card px-6 py-16 text-center font-body text-sm text-mgr-text-neutral">
+          {inquiries.length === 0 ? emptyText : "Nothing matches your search."}
+        </p>
+      ) : (
+        <ul className="card divide-y divide-mgr-primary/10 overflow-hidden">
+          {visible.map((inquiry) => (
+            <li key={inquiry.id}>
               <button
                 type="button"
-                onClick={() => setSelectedInquiry(null)}
-                className="px-6 py-2.5 bg-mgr-primary/10 text-mgr-primary border border-mgr-primary/30 rounded font-body text-xs uppercase tracking-widest hover:bg-mgr-primary hover:text-mgr-background transition-colors"
+                onClick={() => open(inquiry.id)}
+                className="w-full text-left px-5 py-4 grid gap-x-6 gap-y-1 grid-cols-[1fr_auto] md:grid-cols-[1.2fr_1.6fr_8rem_7.5rem] md:items-center hover:bg-mgr-primary/5 focus-visible:-outline-offset-2 transition-colors"
               >
-                Close Dossier
+                <span className="font-display text-lg text-mgr-foreground break-words min-w-0">{inquiry.full_name}</span>
+                <span className="col-span-2 md:col-span-1 order-3 md:order-none min-w-0 font-body text-sm text-mgr-text-neutral">
+                  <span className="block truncate text-mgr-foreground">{pieceName(inquiry)}</span>
+                  {inquiry.special_requests && <span className="block truncate">{inquiry.special_requests}</span>}
+                </span>
+                <span className="col-span-2 md:col-span-1 order-4 md:order-none font-body text-sm text-mgr-text-neutral">
+                  {inquiry.event_date ? <><span className="md:hidden">Event </span><span className="hidden md:block text-xs">Event date</span>{formatDate(inquiry.event_date)}</> : null}
+                </span>
+                <span className="order-2 md:order-none text-right font-body text-xs text-mgr-text-neutral space-y-1.5">
+                  {inquiry.status && <span className="block"><StatusBadge status={inquiry.status} /></span>}
+                  <span className="block" suppressHydrationWarning>{formatDate(inquiry.created_at)}</span>
+                </span>
               </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Drawer open={!!openId && !!selected} onClose={() => setOpenId(null)} label="Inquiry details" eyebrow="Inquiry" title={selected?.full_name ?? "Inquiry"} className="max-w-[540px]">
+        {selected && (
+          <div className="p-6 space-y-6 font-body">
+            <div className="grid sm:grid-cols-2 gap-3">
+              {selected.phone && (
+                <a
+                  href={whatsappLink(selected.phone, `Hello ${selected.full_name}, this is MGR Couture. Thank you for your inquiry.`)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-whatsapp"
+                >
+                  <ChatIcon size={16} /> WhatsApp
+                </a>
+              )}
+              {selected.email && <a href={`mailto:${selected.email}`} className="btn btn-outline"><MailIcon size={16} /> Email</a>}
             </div>
 
+            {tracking && selected.status && (
+              <label className="block">
+                <span className="label">Status</span>
+                <select
+                  className="field"
+                  value={selected.status}
+                  disabled={saving}
+                  onChange={(e) => setStatus(selected, e.target.value as InquiryStatus)}
+                >
+                  {INQUIRY_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+                </select>
+              </label>
+            )}
+
+            <dl className="space-y-5 text-base text-mgr-foreground">
+              <div><dt className="label">Phone</dt><dd>{selected.phone || "Not provided"}</dd></div>
+              <div><dt className="label">Email</dt><dd className="break-all">{selected.email || "Not provided"}</dd></div>
+              <div><dt className="label">Received</dt><dd>{formatDate(selected.created_at)}</dd></div>
+              <div><dt className="label">Event date</dt><dd>{formatDate(selected.event_date)}</dd></div>
+              <div>
+                <dt className="label">Piece</dt>
+                <dd>
+                  {pieceName(selected)}
+                  {selected.sku_reference && matchPieces(selected.sku_reference, catalog).map((p) => (
+                    <Link key={p.id} href={garmentPath(p)} target="_blank" className="block mt-1 text-sm text-mgr-primary hover:underline">
+                      View {p.sku} ↗
+                    </Link>
+                  ))}
+                </dd>
+              </div>
+              <div><dt className="label">Notes</dt><dd className="whitespace-pre-line break-words leading-relaxed">{selected.special_requests || "None"}</dd></div>
+            </dl>
           </div>
         )}
-      </div>
-
+      </Drawer>
+      <ActionModal state={modal} onClose={() => setModal(null)} />
     </div>
   );
 }

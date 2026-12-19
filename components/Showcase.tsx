@@ -3,149 +3,77 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "@/components/ui/icons";
+import { garmentPath } from "@/lib/garment";
 import { useCatalog } from "@/lib/queries/catalog";
+import { IMAGES } from "@/lib/site";
+
+const PER_PAGE = 4;
+const arrow =
+  "w-12 h-12 border border-mgr-primary/40 rounded-full flex items-center justify-center text-mgr-primary hover:bg-mgr-primary/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent";
 
 export default function Showcase() {
-  const { data: items = [], isLoading: loading } = useCatalog();
-  const [currentPage, setCurrentPage] = useState(0);
-  const itemsPerPage = 4;
-
-  // Pagination logic
-  const totalPages = Math.ceil(items.length / itemsPerPage);
-  const visibleItems = items.slice(currentPage * itemsPerPage, (currentPage + 1) * itemsPerPage);
-
-  const handlePrev = () => {
-    setCurrentPage((prev) => (prev > 0 ? prev - 1 : prev));
-  };
-
-  const handleNext = () => {
-    setCurrentPage((prev) => (prev < totalPages - 1 ? prev + 1 : prev));
-  };
+  const { data: items = [], isLoading, isError, refetch } = useCatalog();
+  const [page, setPage] = useState(0);
+  const pages = Math.max(1, Math.ceil(items.length / PER_PAGE));
+  const current = Math.min(page, pages - 1);
+  const visible = items.slice(current * PER_PAGE, (current + 1) * PER_PAGE);
 
   return (
-    <section className="py-[120px] px-6 md:px-20 bg-mgr-background overflow-hidden scroll-mt-24" id="showcase">
+    <section className="py-20 md:py-28 px-6 md:px-20 bg-mgr-background scroll-mt-16" id="showcase">
       <div className="max-w-[1440px] mx-auto">
-        
-        {/* Section Header */}
-        <div className="flex justify-between items-end mb-24">
+        <div className="flex justify-between items-end gap-6 mb-12 md:mb-16">
           <div>
-            <p className="font-body text-xs text-mgr-primary mb-4 tracking-[0.3em] uppercase font-semibold">
-              Curated Selection
-            </p>
-            <h2 className="font-display text-4xl md:text-5xl text-mgr-foreground">
-              The Showcase
-            </h2>
+            <p className="eyebrow mb-4">Curated Selection</p>
+            <h2 className="font-display text-3xl md:text-5xl text-mgr-foreground">The Showcase</h2>
           </div>
-          
-          {/* Aesthetic Navigation Arrows */}
-          <div className="hidden md:flex gap-4">
-            <button 
-              onClick={handlePrev}
-              disabled={currentPage === 0}
-              className="group w-14 h-14 border border-mgr-primary/30 rounded-full flex items-center justify-center hover:bg-mgr-primary/5 transition-all duration-500 text-mgr-primary disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-              aria-label="Previous item"
-            >
-              <svg 
-                xmlns="http://www.w3.org/2000/svg" 
-                width="24" 
-                height="24" 
-                viewBox="0 0 24 24" 
-                fill="none" 
-                stroke="currentColor" 
-                strokeWidth="1" 
-                strokeLinecap="round" 
-                strokeLinejoin="round"
-                className={`transform transition-transform duration-500 ${currentPage === 0 ? '' : 'group-hover:-translate-x-1'}`}
-              >
-                <line x1="19" y1="12" x2="5" y2="12"></line>
-                <polyline points="12 19 5 12 12 5"></polyline>
-              </svg>
-            </button>
-            <button 
-              onClick={handleNext}
-              disabled={currentPage >= totalPages - 1}
-              className="group w-14 h-14 border border-mgr-primary/30 rounded-full flex items-center justify-center hover:bg-mgr-primary/5 transition-all duration-500 text-mgr-primary disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-              aria-label="Next item"
-            >
-              <svg 
-                xmlns="http://www.w3.org/2000/svg" 
-                width="24" 
-                height="24" 
-                viewBox="0 0 24 24" 
-                fill="none" 
-                stroke="currentColor" 
-                strokeWidth="1" 
-                strokeLinecap="round" 
-                strokeLinejoin="round"
-                className={`transform transition-transform duration-500 ${currentPage >= totalPages - 1 ? '' : 'group-hover:translate-x-1'}`}
-              >
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-                <polyline points="12 5 19 12 12 19"></polyline>
-              </svg>
-            </button>
-          </div>
+          {pages > 1 && (
+            <div className="flex items-center gap-3">
+              <span className="hidden sm:block font-body text-sm text-mgr-text-neutral mr-2" aria-live="polite">{current + 1} of {pages}</span>
+              <button type="button" onClick={() => setPage(current - 1)} disabled={current === 0} aria-label="Previous pieces" className={arrow}><ChevronLeft /></button>
+              <button type="button" onClick={() => setPage(current + 1)} disabled={current >= pages - 1} aria-label="Next pieces" className={arrow}><ChevronRight /></button>
+            </div>
+          )}
         </div>
 
-        {/* Gallery Grid */}
-        {loading ? (
-          <div className="py-20 text-center font-body text-xs text-mgr-text-neutral tracking-widest uppercase">
-            Curating the showcase...
+        {isLoading ? (
+          <div className="grid grid-cols-2 gap-4 md:gap-12" aria-busy="true">
+            {[0, 1, 2, 3].map((i) => <div key={i} className="aspect-[4/5] card animate-pulse" />)}
+          </div>
+        ) : isError ? (
+          <div className="card py-16 px-6 text-center">
+            <p className="font-body text-sm text-mgr-text-neutral mb-5">The showcase could not be loaded.</p>
+            <button type="button" onClick={() => refetch()} className="btn btn-outline">Try again</button>
           </div>
         ) : items.length === 0 ? (
-          <div className="py-20 text-center font-body text-xs text-mgr-text-neutral tracking-widest uppercase border border-mgr-primary/10">
-            Archive is currently empty.
-          </div>
+          <p className="card py-16 px-6 text-center font-body text-sm text-mgr-text-neutral">New pieces are on their way.</p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-            {visibleItems.map((item, idx) => (
-              <Link 
-                href={`/collections?sku=${item.sku}`}
-                key={item.id} 
-                className={`group cursor-pointer block ${idx % 2 !== 0 ? 'md:mt-24' : ''}`}
+          <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:gap-12 md:pb-20">
+            {visible.map((item, idx) => (
+              <Link
+                href={garmentPath(item)}
+                key={item.id}
+                className={`group block ${idx % 2 ? "md:translate-y-20" : ""}`}
               >
-                
-                {/* Image Container with Hover Effects */}
-                <div className="relative overflow-hidden mb-8 aspect-[4/5] bg-mgr-surface rounded-2xl border border-mgr-primary/15 shadow-xl transition-all duration-500 group-hover:border-mgr-primary/40">
+                <div className="relative overflow-hidden mb-4 md:mb-6 aspect-[4/5] bg-mgr-surface rounded-2xl border border-mgr-primary/15 transition-colors duration-500 group-hover:border-mgr-primary/50">
                   <Image
-                    src={item.images?.[0] || "https://res.cloudinary.com/hewpj3ti/image/upload/v1785046898/dress1_ywli2j.png"}
+                    src={item.images?.[0] || IMAGES.garmentFallback}
                     alt={item.title}
                     fill
-                    unoptimized
-                    sizes="(max-width: 768px) 100vw, 50vw"
-                    className="object-cover transition-transform duration-[1.5s] ease-out group-hover:scale-110"
+                    sizes="(max-width: 1440px) 50vw, 640px"
+                    className="object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-105"
                   />
-                  
-                  {/* High-Contrast Darkened SKU Badge */}
-                  <div className="absolute top-6 left-6 z-10">
-                    <span className="bg-black/80 backdrop-blur-md text-mgr-primary border border-mgr-primary/40 px-3.5 py-1.5 font-body text-[10px] font-semibold tracking-widest rounded-full uppercase shadow-lg">
-                      {item.sku}
-                    </span>
-                  </div>
-                  
-                  {/* Gradient Overlay & Reveal Text */}
-                  <div className="absolute inset-0 z-10 bg-gradient-to-t from-mgr-background/90 via-mgr-background/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 flex items-end p-8 md:p-12">
-                    <span className="text-mgr-primary font-body text-xs tracking-[0.2em] border-b border-mgr-primary pb-2 uppercase hover:text-white transition-colors">
-                      View in Archive
-                    </span>
-                  </div>
                 </div>
-                
-                {/* Item Details */}
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h3 className="font-display text-2xl text-mgr-foreground mb-2 group-hover:text-mgr-primary transition-colors">
-                      {item.title}
-                    </h3>
-                    <p className="font-body text-[11px] text-mgr-text-neutral uppercase tracking-[0.2em]">
-                      {item.category} Collection
-                    </p>
-                  </div>
-                </div>
-
+                <h3 className="font-display text-lg md:text-2xl text-mgr-foreground mb-1 group-hover:text-mgr-primary transition-colors">{item.title}</h3>
+                <p className="font-body text-sm text-mgr-text-neutral">{item.category}{item.price ? ` · ${item.price}` : ""}</p>
               </Link>
             ))}
           </div>
         )}
+
+        <div className="mt-14 text-center">
+          <Link href="/collections" className="btn btn-outline">View all {items.length > 0 ? `${items.length} pieces` : "collections"}</Link>
+        </div>
       </div>
     </section>
   );

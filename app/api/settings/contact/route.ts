@@ -1,129 +1,68 @@
-import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { DEFAULT_CONTACT_SETTINGS, toContactSettings } from "@/lib/contact-settings";
+import { whatsappDigits } from "@/lib/format";
+import { getAdminAccess, getSupabasePublicClient, getSupabaseServerClient } from "@/lib/supabase-server";
 
-const DEFAULT_SETTINGS = {
-  id: 'contact',
-  whatsapp_number: '2349065440091',
-  phone_display: '+234 906 544 0091',
-  email: 'contact@mgrcouture.com',
-};
-
-function getSupabaseServerClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-  return createClient(url, key);
-}
+export const dynamic = "force-dynamic";
 
 export async function GET() {
-  try {
-    const supabase = getSupabaseServerClient();
-    const { data, error } = await supabase
-      .from('contact_settings')
-      .select('*')
-      .eq('id', 'contact')
-      .maybeSingle();
+  const { data, error } = await getSupabasePublicClient()
+    .from("contact_settings")
+    .select("*")
+    .eq("id", "contact")
+    .maybeSingle();
 
-    if (error) {
-      const isMissingTable =
-        error.message?.includes('Could not find') ||
-        error.code === '42P01' ||
-        error.message?.includes('schema cache');
-
-      return NextResponse.json({
-        ...DEFAULT_SETTINGS,
-        isDefault: true,
-        tableMissing: isMissingTable,
-      });
-    }
-
-    if (!data) {
-      return NextResponse.json({
-        ...DEFAULT_SETTINGS,
-        isDefault: true,
-        tableMissing: false,
-      });
-    }
-
-    return NextResponse.json({
-      id: data.id,
-      whatsapp_number: data.whatsapp_number || DEFAULT_SETTINGS.whatsapp_number,
-      phone_display: data.phone_display || DEFAULT_SETTINGS.phone_display,
-      email: data.email || DEFAULT_SETTINGS.email,
-      isDefault: false,
-      tableMissing: false,
-    });
-  } catch (err) {
-    console.error('Error fetching contact settings:', err);
-    return NextResponse.json({
-      ...DEFAULT_SETTINGS,
-      isDefault: true,
-      tableMissing: false,
-    });
+  if (error) {
+    console.error("Error fetching contact settings:", error.message);
+    return NextResponse.json({ error: "Could not load contact settings." }, { status: 502 });
   }
+  return NextResponse.json(toContactSettings(data));
 }
 
 export async function POST(request: Request) {
-  try {
-    const body = await request.json();
-    const rawNumber = body.whatsapp_number || '';
-    const phoneDisplay = body.phone_display || '';
-    const email = body.email || '';
-
-    // Sanitize whatsapp number: strip all non-numeric characters (spaces, +, -, (), etc.)
-    const cleanNumber = rawNumber.toString().replace(/\D/g, '');
-
-    if (!cleanNumber || cleanNumber.length < 7) {
-      return NextResponse.json(
-        { error: 'INVALID_NUMBER', message: 'Please provide a valid international WhatsApp phone number (minimum 7 digits).' },
-        { status: 400 }
-      );
-    }
-
-    const supabase = getSupabaseServerClient();
-    const { data, error } = await supabase
-      .from('contact_settings')
-      .upsert(
-        {
-          id: 'contact',
-          whatsapp_number: cleanNumber,
-          phone_display: phoneDisplay.trim() || `+${cleanNumber}`,
-          email: email.trim() || DEFAULT_SETTINGS.email,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'id' }
-      )
-      .select()
-      .single();
-
-    if (error) {
-      const isMissingTable =
-        error.message?.includes('Could not find') ||
-        error.code === '42P01' ||
-        error.message?.includes('schema cache');
-
-      if (isMissingTable) {
-        return NextResponse.json(
-          {
-            error: 'TABLE_NOT_FOUND',
-            message: 'Database table contact_settings is not initialized yet in Supabase.',
-          },
-          { status: 400 }
-        );
-      }
-
-      return NextResponse.json(
-        { error: 'DATABASE_ERROR', message: error.message },
-        { status: 500 }
-      );
-    }
-
-    return NextResponse.json({
-      success: true,
-      settings: data,
-    });
-  } catch (err: unknown) {
-    console.error('Error updating contact settings:', err);
-    const msg = err instanceof Error ? err.message : 'Unknown server error';
-    return NextResponse.json({ error: 'SERVER_ERROR', message: msg }, { status: 500 });
+  // This decides where every client inquiry is sent, so staff only.
+  const supabase = await getSupabaseServerClient();
+  const access = await getAdminAccess(supabase);
+  if (access !== "ok") {
+    return NextResponse.json(
+      { message: access === "signed-out" ? "Please sign in again." : "Your account does not have staff access." },
+      { status: access === "signed-out" ? 401 : 403 }
+    );
   }
+
+  const body = await request.json().catch(() => null);
+  const number = whatsappDigits(String(body?.whatsapp_number ?? ""));
+  const display = String(body?.phone_display ?? "").trim();
+  const email = String(body?.email ?? "").trim();
+
+  if (number.length < 8 || number.length > 15) {
+    return NextResponse.json({ message: "Enter a full WhatsApp number with its country code." }, { status: 400 });
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return NextResponse.json({ message: "Enter a valid email address." }, { status: 400 });
+  }
+
+  const { data, error } = await supabase
+    .from("contact_settings")
+    .upsert(
+      {
+        id: "contact",
+        whatsapp_number: number,
+        phone_display: display || `+${number}`,
+        email: email || DEFAULT_CONTACT_SETTINGS.email,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" }
+    )
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Error saving contact settings:", error.message);
+    return NextResponse.json({ message: error.message }, { status: 500 });
+  }
+
+  revalidatePath("/", "layout");
+  return NextResponse.json(toContactSettings(data));
 }

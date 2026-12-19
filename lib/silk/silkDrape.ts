@@ -1,0 +1,230 @@
+/**
+ * Draped silk, drawn with WebGL2. The folds are a height field lit like satin:
+ * highlights run along each fold, with navy threads one way and gold the other.
+ * A small ripple simulation lets the cursor push the cloth around.
+ */
+
+const GRID_W = 160;
+const GRID_H = 80;
+const STEP_MS = 1000 / 60;
+
+const VERTEX = `#version 300 es
+void main() {
+  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const FRAGMENT = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform vec2 uSize;      // canvas size in pixels
+uniform float uPhase;    // how far the sway has travelled
+uniform sampler2D uWave; // ripple heights
+out vec4 outColor;
+
+const vec3 NAVY = vec3(0.020, 0.048, 0.110);
+const vec3 BLUE = vec3(0.30, 0.43, 0.62);
+const vec3 GOLD = vec3(0.95, 0.68, 0.26);
+
+float hash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x),
+             mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
+}
+
+// Folds gather beyond the top right corner and open out towards the floor
+float gather(float y) {
+  return mix(-0.10, -0.75, smoothstep(-0.2, 1.2, y)) + 0.012 * sin(y * 4.0 - uPhase);
+}
+
+// Round crest, narrow valley: the profile of hanging cloth
+float fold(float x, float softness) {
+  float s = sin(3.14159 * x);
+  return sqrt(s * s + softness);
+}
+
+float heightAt(vec2 uv) {
+  float e = gather(uv.y);
+  float s = (uv.x - e) / (1.0 - e);
+  float wave = texture(uWave, uv).r;
+
+  // Same fold width whatever the shape of the screen
+  float folds = 6.6 * clamp(uSize.x / uSize.y, 0.5, 2.6);
+  float warp = 0.85 * noise(vec2(s * folds * 0.42, uv.y * 1.3 + 0.10 * uPhase))
+             + 0.10 * sin(uv.y * 3.2 - uPhase + s * 4.0);
+  float q = s * folds + warp + wave * 0.35;
+
+  float big = fold(q, 0.03) * mix(0.55, 1.0, noise(vec2(q * 0.8, uv.y * 1.4)));
+  float small = fold(q * 2.1 + 1.6 * noise(vec2(s * folds, uv.y * 2.0)), 0.12) * 0.22;
+  // Slack cloth pulling diagonally between the folds
+  float slack = noise(vec2(s * folds * 0.55 + uv.y * 2.4, uv.y * 3.0 - s * 1.5)) * 0.55;
+  return big * mix(0.65, 1.05, uv.y) + small + slack + wave * 0.5;
+}
+
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y);
+  vec2 uv = px / uSize;
+  float unit = uSize.y / 800.0;
+
+  float eps = 1.5 * unit;
+  float h = heightAt(uv);
+  float hx = heightAt((px + vec2(eps, 0.0)) / uSize);
+  float hy = heightAt((px + vec2(0.0, eps)) / uSize);
+  float relief = 46.0 * unit;
+  vec3 n = normalize(vec3(-(hx - h) / eps * relief, (hy - h) / eps * relief, 1.0));
+
+  vec3 light = normalize(vec3(-0.55, 0.50, 0.68));
+  vec3 fill = normalize(vec3(0.75, 0.10, 0.55));
+  vec3 view = vec3(0.0, 0.0, 1.0);
+  vec3 along = normalize(vec3(0.10, 1.0, 0.0) - n * dot(vec3(0.10, 1.0, 0.0), n));
+  vec3 across = cross(n, along);
+
+  // Silk: long slubs in the thread, finer than the folds
+  float slub = noise(vec2(px.x * 0.05, px.y * 0.9) / unit) - 0.5;
+  float thread = noise(vec2(px.x * 0.9, px.y * 0.06) / unit) - 0.5;
+
+  vec3 hv = normalize(light + view);
+  float hn = max(dot(hv, n), 0.05);
+  float a = dot(hv, along) / 0.62, b = dot(hv, across) / 0.21;
+  float satin = exp(-(a * a + b * b) / (hn * hn));
+  vec3 hf = normalize(fill + view);
+  float hfn = max(dot(hf, n), 0.05);
+  a = dot(hf, along) / 0.70; b = dot(hf, across) / 0.26;
+  float rim = exp(-(a * a + b * b) / (hfn * hfn));
+
+  float diffuse = max(dot(n, light) * 0.75 + 0.25, 0.0);
+  float valley = smoothstep(0.25, 1.15, h);
+  float grazing = pow(1.0 - n.z, 1.6);
+
+  vec3 color = NAVY * (0.35 + 1.5 * diffuse);
+  color += BLUE * satin * 0.46 * (1.0 + 0.22 * slub + 0.22 * thread);
+  color += GOLD * rim * 0.30 * (1.0 + 0.25 * slub + 0.20 * thread);
+  color += GOLD * grazing * 0.10;
+  color *= mix(0.30, 1.0, valley);
+
+  color += (hash(px) - 0.5) / 255.0; // hides banding in the dark tones
+  color = clamp(color, 0.0, 1.0);
+
+  outColor = vec4(color, 1.0);
+}`;
+
+export interface SilkDrape {
+  resize(width: number, height: number): void;
+  /** Pushes the cloth at a point (0..1 across the canvas) with the pointer's movement. */
+  brush(x: number, y: number, strength: number): void;
+  /** Lets a light breeze through. 0..1. */
+  stir(amount: number): void;
+  /** Advances by `ms` and draws. Returns false once the cloth is at rest. */
+  frame(ms: number): boolean;
+  dispose(): void;
+}
+
+export function createSilkDrape(canvas: HTMLCanvasElement): SilkDrape | null {
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "low-power" });
+  if (!gl) return null;
+
+  const compile = (type: number, source: string) => {
+    const shader = gl.createShader(type)!;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    return shader;
+  };
+  const program = gl.createProgram()!;
+  const shaders = [compile(gl.VERTEX_SHADER, VERTEX), compile(gl.FRAGMENT_SHADER, FRAGMENT)];
+  shaders.forEach((shader) => gl.attachShader(program, shader));
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    console.error("Silk could not be drawn:", shaders.map((s) => gl.getShaderInfoLog(s)).join(" "));
+    return null;
+  }
+  shaders.forEach((shader) => gl.deleteShader(shader));
+  gl.useProgram(program);
+
+  const uSize = gl.getUniformLocation(program, "uSize");
+  const uPhase = gl.getUniformLocation(program, "uPhase");
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R16F, GRID_W, GRID_H);
+  for (const [key, value] of [
+    [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+    [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+  ]) gl.texParameteri(gl.TEXTURE_2D, key, value);
+
+  const height = new Float32Array(GRID_W * GRID_H);
+  const speed = new Float32Array(GRID_W * GRID_H);
+  let phase = 0;
+  let sway = 0;
+  let pending = 0;
+
+  // Damped wave equation; the top row is held still, as if pinned to a rail.
+  const step = () => {
+    let peak = 0;
+    for (let y = 1; y < GRID_H; y++) {
+      const below = y < GRID_H - 1 ? GRID_W : 0;
+      for (let x = 0; x < GRID_W; x++) {
+        const i = y * GRID_W + x;
+        const left = x > 0 ? height[i - 1] : height[i];
+        const right = x < GRID_W - 1 ? height[i + 1] : height[i];
+        const pull = (left + right + height[i - GRID_W] + height[i + below]) * 0.25 - height[i];
+        speed[i] = (speed[i] + pull * 0.42 - height[i] * 0.0025) * 0.968;
+      }
+    }
+    for (let i = GRID_W; i < height.length; i++) {
+      height[i] += speed[i];
+      peak = Math.max(peak, Math.abs(height[i]), Math.abs(speed[i]) * 8);
+    }
+    sway *= 0.988;
+    phase += 0.030 * sway;
+    return peak;
+  };
+
+  return {
+    resize(width, heightPx) {
+      canvas.width = width;
+      canvas.height = heightPx;
+      gl.viewport(0, 0, width, heightPx);
+    },
+    brush(x, y, strength) {
+      const cx = x * GRID_W;
+      const cy = y * GRID_H;
+      const reach = 14;
+      for (let gy = Math.max(1, Math.floor(cy - reach)); gy < Math.min(GRID_H, cy + reach); gy++) {
+        for (let gx = Math.max(0, Math.floor(cx - reach)); gx < Math.min(GRID_W, cx + reach); gx++) {
+          const d = (gx - cx) ** 2 + (gy - cy) ** 2;
+          speed[gy * GRID_W + gx] -= strength * Math.exp(-d / 38);
+        }
+      }
+    },
+    stir(amount) {
+      sway = Math.min(1, sway + amount);
+    },
+    frame(ms) {
+      pending = Math.min(pending + ms, STEP_MS * 4);
+      let peak = 1;
+      while (pending >= STEP_MS) {
+        peak = step();
+        pending -= STEP_MS;
+      }
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GRID_W, GRID_H, gl.RED, gl.FLOAT, height);
+      gl.uniform2f(uSize, canvas.width, canvas.height);
+      gl.uniform1f(uPhase, phase);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      return peak > 0.004 || sway > 0.015;
+    },
+    dispose() {
+      gl.deleteTexture(texture);
+      gl.deleteVertexArray(vao);
+      gl.deleteProgram(program);
+    },
+  };
+}

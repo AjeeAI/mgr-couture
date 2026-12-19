@@ -1,93 +1,69 @@
 "use client";
 
-import React from 'react';
+import { useRef } from "react";
+import { AlertIcon, CheckIcon } from "@/components/ui/icons";
+import { useDialog } from "@/components/ui/useDialog";
 
-type ModalType = 'confirm' | 'success' | 'error' | 'loading';
-
-interface ActionModalProps {
-  isOpen: boolean;
-  type: ModalType;
+export type ActionModalState = {
+  type: "confirm" | "success" | "error" | "loading";
   title: string;
   message: string;
-  onConfirm?: () => void;
-  onClose: () => void;
   confirmText?: string;
-}
+  onConfirm?: () => void;
+};
 
-export default function ActionModal({
-  isOpen,
-  type,
-  title,
-  message,
-  onConfirm,
-  onClose,
-  confirmText = "Confirm",
-}: ActionModalProps) {
-  if (!isOpen) return null;
+const TONES = {
+  confirm: "bg-amber-500/10 border-amber-500/30 text-amber-400",
+  success: "bg-emerald-500/10 border-emerald-500/30 text-emerald-400",
+  error: "bg-red-500/10 border-red-500/30 text-red-400",
+  loading: "bg-mgr-primary/10 border-mgr-primary/30 border-t-mgr-primary animate-spin",
+};
+
+/** Confirmation and result dialog. Pass `null` to hide it. */
+export default function ActionModal({ state, onClose }: { state: ActionModalState | null; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const dismiss = () => {
+    if (state?.type !== "loading") onClose();
+  };
+  useDialog(!!state, ref, dismiss);
+  if (!state) return null;
+  const { type, title, message, confirmText = "Confirm", onConfirm } = state;
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-6 animate-fadeIn">
-      <div className="bg-mgr-surface border border-mgr-primary/20 w-full max-w-md p-8 relative shadow-2xl text-center">
-        
-        {/* Icon Header based on Modal Type */}
-        <div className="flex justify-center mb-6">
-          {type === 'confirm' && (
-            <div className="w-12 h-12 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            </div>
-          )}
-          {type === 'success' && (
-            <div className="w-12 h-12 rounded-full bg-green-500/10 border border-green-500/30 flex items-center justify-center text-green-400">
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-            </div>
-          )}
-          {type === 'error' && (
-            <div className="w-12 h-12 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-400">
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-            </div>
-          )}
-          {type === 'loading' && (
-            <div className="w-12 h-12 rounded-full bg-mgr-primary/10 border border-mgr-primary/30 flex items-center justify-center text-mgr-primary animate-spin">
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
-            </div>
-          )}
+    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[400] flex items-center justify-center p-6 animate-fade-in">
+      <div
+        ref={ref}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="action-title"
+        aria-describedby="action-message"
+        tabIndex={-1}
+        className="card w-full max-w-md p-8 shadow-2xl text-center outline-none"
+      >
+        <div className={`w-12 h-12 mx-auto mb-6 rounded-full border flex items-center justify-center ${TONES[type]}`}>
+          {type === "success" ? <CheckIcon /> : type !== "loading" && <AlertIcon />}
         </div>
-
-        {/* Title & Message */}
-        <h3 className="font-display text-2xl text-mgr-foreground mb-3">{title}</h3>
-        <p className="font-body text-xs text-mgr-text-neutral leading-relaxed mb-8">{message}</p>
-
-        {/* Action Buttons */}
-        <div className="flex items-center justify-center gap-4">
-          {type !== 'loading' && type !== 'success' && type !== 'error' && (
+        <h3 id="action-title" className="font-display text-2xl text-mgr-foreground mb-3">{title}</h3>
+        <p id="action-message" className="font-body text-sm text-mgr-text-neutral leading-relaxed mb-8 break-words">{message}</p>
+        {type === "confirm" && (
+          <div className="flex gap-4">
+            <button type="button" onClick={onClose} className="btn btn-outline flex-1">Cancel</button>
             <button
-              onClick={onClose}
-              className="flex-1 py-3 font-body text-xs text-mgr-text-neutral uppercase tracking-widest border border-mgr-primary/20 hover:border-mgr-primary/50 transition-colors"
-            >
-              Cancel
-            </button>
-          )}
-
-          {type === 'confirm' ? (
-            <button
+              type="button"
               onClick={() => {
-                onConfirm?.();
+                // Close first: the action may open its own result dialog.
                 onClose();
+                onConfirm?.();
               }}
-              className="flex-1 py-3 bg-red-950/40 text-red-400 border border-red-500/40 font-body text-xs uppercase tracking-widest hover:bg-red-900/50 transition-all font-bold"
+              className="btn btn-danger flex-1"
             >
               {confirmText}
             </button>
-          ) : type === 'success' || type === 'error' ? (
-            <button
-              onClick={onClose}
-              className="w-full py-3 bg-mgr-primary/20 text-mgr-primary border border-mgr-primary/50 font-body text-xs uppercase tracking-widest hover:bg-mgr-primary hover:text-mgr-background transition-all font-bold"
-            >
-              Dismiss
-            </button>
-          ) : null}
-        </div>
-
+          </div>
+        )}
+        {(type === "success" || type === "error") && (
+          <button type="button" onClick={onClose} className="btn btn-outline w-full">Done</button>
+        )}
       </div>
     </div>
   );

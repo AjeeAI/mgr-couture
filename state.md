@@ -1,9 +1,11 @@
 # MGR Couture — Engineering & Audit State Tracker
 
-Last Updated: 2026-10-23
+Last Updated: 2026-12-19
 Current Phase: Verification & Quality Assurance
 
 ---
+
+> **2026-12-19 audit:** the code was substantially reworked. Sections 2 to 4 below describe the version before it; see `README.md` for how things work now.
 
 ## 1. Project Overview & Architecture
 - **Framework:** Next.js 16.2.11 (Turbopack, App Router)

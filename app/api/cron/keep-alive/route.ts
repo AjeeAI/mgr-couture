@@ -1,62 +1,27 @@
-import { NextResponse, type NextRequest } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { NextResponse, type NextRequest } from "next/server";
+import { getAdminAccess, getSupabasePublicClient, getSupabaseServerClient } from "@/lib/supabase-server";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
+
+/** Vercel Cron sends CRON_SECRET; the test button in admin settings relies on the staff session. */
+async function isAuthorized(request: NextRequest) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || request.headers.get("authorization") === `Bearer ${secret}`) return true;
+  return (await getAdminAccess(await getSupabaseServerClient())) === "ok";
+}
 
 export async function GET(request: NextRequest) {
-  const authHeader = request.headers.get('authorization');
-  const cronSecret = process.env.CRON_SECRET;
-
-  // If CRON_SECRET is set in environment, require it (Vercel automatically sends this header)
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-    const keyParam = request.nextUrl.searchParams.get('key');
-    if (keyParam !== cronSecret) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+  if (!(await isAuthorized(request))) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const start = Date.now();
+  const { error } = await getSupabasePublicClient().from("catalog_items").select("id").limit(1);
+  const timestamp = new Date().toISOString();
 
-  if (!supabaseUrl || !supabaseKey) {
-    return NextResponse.json(
-      { error: 'Supabase environment variables are missing' },
-      { status: 500 }
-    );
+  if (error) {
+    console.error("Keep-alive ping failed:", error.message);
+    return NextResponse.json({ status: "error", error: error.message, timestamp }, { status: 502 });
   }
-
-  const startTime = Date.now();
-  const supabase = createClient(supabaseUrl, supabaseKey);
-
-  try {
-    // Perform a lightweight query to register database engine activity and prevent pause
-    const { count, error } = await supabase
-      .from('catalog_items')
-      .select('*', { count: 'exact', head: true });
-
-    if (error) {
-      throw error;
-    }
-
-    const durationMs = Date.now() - startTime;
-
-    return NextResponse.json({
-      status: 'success',
-      message: 'Supabase keep-alive ping successful. Project remains active.',
-      timestamp: new Date().toISOString(),
-      durationMs,
-      totalCatalogPieces: count ?? 0,
-    });
-  } catch (err: unknown) {
-    const errorMessage = err instanceof Error ? err.message : 'Database ping error';
-    return NextResponse.json(
-      {
-        status: 'error',
-        message: 'Keep-alive ping encountered a database error.',
-        error: errorMessage,
-        timestamp: new Date().toISOString(),
-      },
-      { status: 502 }
-    );
-  }
+  return NextResponse.json({ status: "success", timestamp, durationMs: Date.now() - start });
 }

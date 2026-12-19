@@ -1,143 +1,84 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import Image from "next/image";
+import Link from "next/link";
+import Drawer from "@/components/ui/Drawer";
+import { InstagramIcon } from "@/components/ui/icons";
+import { IMAGES, INSTAGRAM } from "@/lib/site";
+
+const POLICIES = {
+  privacy: {
+    title: "Privacy & Client Discretion",
+    intro: "At MGR Couture, discretion is paramount. We treat client information, measurements, fitting photographs and event dates with complete confidentiality.",
+    sections: [
+      ["What we collect", "Details you share through our inquiry forms are used only to schedule consultations, source fabric and speak with you by WhatsApp and email."],
+      ["Who sees it", "We do not sell or disclose client identities or requests to third parties. Fitting images stay within our private atelier archives."],
+    ],
+  },
+  terms: {
+    title: "Commission Terms",
+    intro: "Every MGR Couture garment is handcrafted to your personality and individual specifications.",
+    sections: [
+      ["Fittings and measurements", "Garments are cut from custom pattern blocks, so please make sure measurements are accurate at consultation. Milestones and fittings are agreed with you before construction begins."],
+      ["Our guarantee", "We take pride in our 100% timely delivery record. No sudden style changes and no unannounced delays: your piece arrives as envisioned, on your timeline."],
+    ],
+  },
+};
+
+const linkClass = "text-mgr-text-neutral hover:text-mgr-primary transition-colors font-body text-sm py-2";
 
 export default function Footer() {
-  const [modalType, setModalType] = useState<"privacy" | "terms" | null>(null);
+  const [open, setOpen] = useState(false);
+  const [policy, setPolicy] = useState<keyof typeof POLICIES>("privacy");
+  const show = (next: keyof typeof POLICIES) => {
+    setPolicy(next);
+    setOpen(true);
+  };
+  const { title, intro, sections } = POLICIES[policy];
 
   return (
-    <footer className="bg-mgr-surface py-[80px] border-t border-mgr-primary/10 relative">
-      <div className="flex flex-col md:flex-row justify-between items-center px-6 md:px-20 max-w-[1440px] mx-auto gap-12">
-        
-        {/* Footer Brand */}
-        <div className="mb-8 md:mb-0 text-center md:text-left flex flex-col items-center md:items-start">
-          <Link href="/" className="block mb-4 transition-opacity hover:opacity-80 duration-300">
-            <Image 
-              src="https://res.cloudinary.com/hewpj3ti/image/upload/v1785046551/mgr_logo_cropped_tua45d.png"
-              alt="MGR Couture"
-              width={180}
-              height={50}
-              unoptimized
-              className="h-8 w-auto md:h-10"
-            />
+    <footer className="bg-mgr-surface pt-16 pb-10 border-t border-mgr-primary/10">
+      <div className="flex flex-col md:flex-row justify-between items-center px-6 md:px-20 max-w-[1440px] mx-auto gap-10">
+        <div className="text-center md:text-left flex flex-col items-center md:items-start gap-4">
+          <Link href="/" aria-label="MGR Couture home" className="transition-opacity hover:opacity-80">
+            <Image src={IMAGES.logo} alt="MGR Couture" width={180} height={50} className="h-10 w-auto" />
           </Link>
-          <span className="font-body text-xs text-mgr-text-neutral tracking-widest uppercase block">
-            Bespoke Elegance • Timely Worldwide Delivery
-          </span>
+          <p className="font-body text-sm text-mgr-text-neutral">Bespoke elegance, delivered worldwide.</p>
+          <a
+            href={INSTAGRAM.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`MGR Couture on Instagram, ${INSTAGRAM.handle}`}
+            className="inline-flex items-center gap-2.5 min-h-11 font-body text-sm text-mgr-primary hover:text-white transition-colors"
+          >
+            <InstagramIcon /> {INSTAGRAM.handle}
+          </a>
         </div>
-
-        {/* Footer Links — All Clickable & Openable */}
-        <div className="flex flex-wrap justify-center md:justify-end gap-x-12 gap-y-6">
-          <button 
-            type="button"
-            onClick={() => setModalType("privacy")}
-            className="text-mgr-text-neutral hover:text-mgr-primary transition-colors duration-300 font-body text-[10px] uppercase tracking-[0.2em] cursor-pointer"
-          >
-            Privacy Policy
-          </button>
-          
-          <button 
-            type="button"
-            onClick={() => setModalType("terms")}
-            className="text-mgr-text-neutral hover:text-mgr-primary transition-colors duration-300 font-body text-[10px] uppercase tracking-[0.2em] cursor-pointer"
-          >
-            Terms of Service
-          </button>
-          
-          <Link 
-            href="/atelier" 
-            className="text-mgr-text-neutral hover:text-mgr-primary transition-colors duration-300 font-body text-[10px] uppercase tracking-[0.2em]"
-          >
-            Atelier Booking
-          </Link>
-
-          <Link 
-            href="/admin/dashboard" 
-            className="text-mgr-text-neutral/40 hover:text-mgr-primary transition-colors duration-300 font-body text-[10px] uppercase tracking-[0.2em]"
-          >
-            Staff Portal
-          </Link>
+        <div className="flex flex-wrap justify-center md:justify-end gap-x-8 gap-y-2">
+          <Link href="/collections" className={linkClass}>Collections</Link>
+          <Link href="/atelier" className={linkClass}>Book a consultation</Link>
+          <button type="button" onClick={() => show("privacy")} className={linkClass}>Privacy</button>
+          <button type="button" onClick={() => show("terms")} className={linkClass}>Terms</button>
+          <Link href="/admin/dashboard" className={linkClass}>Staff</Link>
         </div>
       </div>
 
-      {/* Copyright */}
-      <div className="mt-16 text-center border-t border-mgr-primary/5 pt-8 mx-6 md:mx-20 max-w-[1440px] md:mx-auto">
-        <p className="text-mgr-text-neutral/60 font-body text-[10px] tracking-[0.3em] uppercase">
-          © {new Date().getFullYear()} MGR COUTURE. ALL RIGHTS RESERVED.
-        </p>
-      </div>
+      <p className="mt-12 pt-8 mx-6 text-center border-t border-mgr-primary/10 text-mgr-text-neutral font-body text-xs">
+        © {new Date().getFullYear()} MGR Couture. All rights reserved.
+      </p>
 
-      {/* --- LEGAL / BESPOKE POLICY MODAL --- */}
-      {modalType && (
-        <div 
-          className="fixed inset-0 bg-black/80 backdrop-blur-md z-[300] flex items-center justify-center p-6 animate-fade-in"
-          onClick={() => setModalType(null)}
-        >
-          <div 
-            className="bg-mgr-surface border border-mgr-primary/30 w-full max-w-xl p-8 md:p-10 rounded-2xl shadow-2xl relative max-h-[85vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="flex items-center justify-between pb-4 border-b border-mgr-primary/15 mb-6">
-              <h3 className="font-display text-2xl text-mgr-foreground">
-                {modalType === "privacy" ? "Privacy & Client Discretion" : "Bespoke Terms & Commission Guidelines"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setModalType(null)}
-                className="w-8 h-8 rounded-full bg-mgr-background flex items-center justify-center text-mgr-text-neutral hover:text-mgr-primary transition-colors border border-mgr-primary/20 cursor-pointer"
-                aria-label="Close modal"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            {modalType === "privacy" ? (
-              <div className="space-y-4 font-body text-xs text-mgr-text-neutral leading-relaxed">
-                <p>
-                  At MGR Couture, discretion is paramount. We treat client information, bespoke measurements, fitting photographs, and event dates with uncompromising confidentiality.
-                </p>
-                <p>
-                  <strong className="text-mgr-primary uppercase tracking-wider block mb-1">Data Collection:</strong>
-                  Personal details collected via our inquiry forms and lookbook drawers are utilized strictly for consultation scheduling, fabric procurement, and direct concierge communication via WhatsApp and email.
-                </p>
-                <p>
-                  <strong className="text-mgr-primary uppercase tracking-wider block mb-1">Confidentiality:</strong>
-                  We do not monetize, sell, or disclose client identities or lookbook requests to third parties. Lookbook fitting assets remain strictly within our private atelier archives.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-4 font-body text-xs text-mgr-text-neutral leading-relaxed">
-                <p>
-                  Every MGR Couture garment is a handcrafted, bespoke creation tailored to your distinctive personality and individual specifications.
-                </p>
-                <p>
-                  <strong className="text-mgr-primary uppercase tracking-wider block mb-1">Fittings & Measurements:</strong>
-                  Bespoke garments are cut using customized pattern blocks. Clients are advised to ensure accurate measurements during consultation. Milestones and fitting sessions are mutually confirmed prior to construction.
-                </p>
-                <p>
-                  <strong className="text-mgr-primary uppercase tracking-wider block mb-1">Our Hallmark Guarantee:</strong>
-                  We take pride in our 100% timely delivery record. We do not accept sudden style compromises or unannounced delays—your piece is delivered as envisioned, strictly on your timeline.
-                </p>
-              </div>
-            )}
-
-            {/* Modal Footer */}
-            <div className="mt-8 pt-4 border-t border-mgr-primary/15 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setModalType(null)}
-                className="px-6 py-2.5 bg-mgr-primary/15 text-mgr-primary border border-mgr-primary/30 rounded font-body text-xs uppercase tracking-widest hover:bg-mgr-primary hover:text-mgr-background transition-all"
-              >
-                Understood
-              </button>
-            </div>
-          </div>
+      <Drawer open={open} onClose={() => setOpen(false)} label={title} eyebrow="MGR Couture" title={title}>
+        <div className="p-6 space-y-6 font-body text-base text-mgr-text-neutral leading-relaxed">
+          <p>{intro}</p>
+          {sections.map(([heading, text]) => (
+            <section key={heading}>
+              <h3 className="font-semibold text-mgr-primary mb-1">{heading}</h3>
+              <p>{text}</p>
+            </section>
+          ))}
         </div>
-      )}
+      </Drawer>
     </footer>
   );
 }

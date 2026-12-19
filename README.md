@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MGR Couture
 
-## Getting Started
+Website and staff admin for MGR Couture. Next.js 16, Supabase (data and sign-in), Cloudinary (photos).
 
-First, run the development server:
+## Run it
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`.env.local` needs:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Purpose |
+|:--|:--|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase project |
+| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET` | Photo uploads |
+| `CRON_SECRET` | Protects `/api/cron/keep-alive` (set it in Vercel too) |
+| `NEXT_PUBLIC_SITE_URL` | Public address, e.g. `https://example.com`, for link previews and the sitemap. Falls back to the Vercel production domain |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Database
 
-## Learn More
+Put your admin email at the top of `supabase/setup.sql`, then run it in the Supabase SQL Editor. It limits the admin to listed staff, lets visitors send but never read inquiries, adds inquiry status tracking, and adds optional fabric and making time details to garments.
 
-To learn more about Next.js, take a look at the following resources:
+To add another staff member: create their account in Supabase > Authentication, then run
+`insert into public.admins select id from auth.users where email = 'person@example.com';`
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## How it fits together
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `components/PublicPage.tsx` frames every public page and loads the catalog and contact details on the server (refreshed every 5 minutes, and immediately after an admin edit).
+- `components/ContactForm.tsx` is the only inquiry form; `lib/inquiry.ts` holds its validation, saving and WhatsApp message.
+- `components/ui/Drawer.tsx` is the only slide-over panel. Keep drawers outside `<header>`: its blur effect traps them.
+- `lib/image-loader.ts` has Cloudinary resize and compress every photo.
+- An order is an inquiry whose status is "In production" or "Completed".
