@@ -61,6 +61,7 @@ export default function Header() {
   return (
     <>
       <header
+        style={{ viewTransitionName: "site-header" }}
         className={`fixed top-0 w-full z-50 border-b transition-[background-color,border-color,box-shadow] duration-500 ${
           scrolled
             ? "bg-mgr-background/95 backdrop-blur-xl border-mgr-primary/25 shadow-2xl"

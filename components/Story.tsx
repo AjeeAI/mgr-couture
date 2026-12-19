@@ -9,14 +9,14 @@ export default function Story() {
           
           {/* Text Content */}
           <div className="md:col-span-6">
-            <p className="eyebrow mb-4">
+            <p data-reveal className="eyebrow mb-4">
               The Origin
             </p>
-            <h2 className="font-display text-4xl md:text-5xl text-mgr-foreground mb-8">
+            <h2 data-reveal className="font-display text-4xl md:text-5xl text-mgr-foreground mb-8">
               Who is MGR?
             </h2>
             
-            <div className="space-y-6 font-body text-lg text-mgr-text-neutral leading-[1.8]">
+            <div data-reveal className="space-y-6 font-body text-lg text-mgr-text-neutral leading-[1.8]">
               <p>
                 MGR Couture was born out of a personal necessity—the desire to put an end to the frustrating delays and sudden, unspoken style changes that often come with traditional tailors. 
               </p>
@@ -28,13 +28,13 @@ export default function Story() {
               </p>
             </div>
 
-            <p className="mt-10">
+            <p data-reveal className="mt-10">
               <span className="block font-display italic text-2xl md:text-3xl text-mgr-foreground">{FOUNDER}</span>
               <span className="block mt-2 font-body text-sm text-mgr-text-neutral">Founder and designer, MGR Couture</span>
             </p>
 
             {/* Brand Pillars / Stats */}
-            <div className="mt-12 pt-12 border-t border-mgr-primary/20 flex flex-wrap gap-12">
+            <div data-reveal className="mt-12 pt-12 border-t border-mgr-primary/20 flex flex-wrap gap-12">
               <div>
                 <span className="font-display text-4xl text-mgr-primary block mb-2">100%</span>
                 <span className="font-body text-sm text-mgr-text-neutral">Timely Delivery</span>
@@ -48,7 +48,7 @@ export default function Story() {
 
           {/* Image / Headshot Section */}
           <div className="md:col-span-5 md:col-start-8 relative isolate group">
-            <div className="relative w-full aspect-[3/4] overflow-hidden rounded-sm">
+            <div data-reveal="image" className="relative w-full aspect-[3/4] overflow-hidden rounded-sm">
               <Image 
                 src={IMAGES.story} 
                 alt="Hands embroidering dark fabric with gold thread"

@@ -6,6 +6,7 @@ import GarmentActions from "@/components/GarmentActions";
 import GarmentCard from "@/components/GarmentCard";
 import GarmentGallery from "@/components/GarmentGallery";
 import PublicPage from "@/components/PublicPage";
+import ScrollReveal from "@/components/ScrollReveal";
 import { ChevronLeft } from "@/components/ui/icons";
 import { getCatalog } from "@/lib/catalog-server";
 import { findGarment, garmentPath, garmentSlug, nairaAmount, similarGarments } from "@/lib/garment";
@@ -91,7 +92,8 @@ export default async function GarmentPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData(item) }} />
 
       <div className="max-w-[1440px] mx-auto px-5 md:px-20 pt-24 md:pt-32 pb-20 md:pb-28">
-        <Link href="/collections" className="inline-flex items-center gap-2 min-h-11 mb-4 md:mb-6 font-body text-sm text-mgr-text-neutral hover:text-mgr-primary transition-colors">
+        {/* Returns to this piece in the list, so its photo settles back into its card */}
+        <Link href={`/collections#${garmentSlug(item)}`} className="inline-flex items-center gap-2 min-h-11 mb-4 md:mb-6 font-body text-sm text-mgr-text-neutral hover:text-mgr-primary transition-colors">
           <ChevronLeft size={16} /> All collections
         </Link>
 
@@ -152,6 +154,7 @@ export default async function GarmentPage({ params }: Props) {
           </ul>
         </section>
       )}
+      <ScrollReveal />
     </PublicPage>
   );
 }

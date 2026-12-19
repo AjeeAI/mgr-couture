@@ -3,9 +3,11 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import GarmentMorph from "@/components/GarmentMorph";
 import { ChevronLeft, ChevronRight } from "@/components/ui/icons";
 import { garmentPath } from "@/lib/garment";
 import { useCatalog } from "@/lib/queries/catalog";
+import { handOffPhoto } from "@/lib/photo-handoff";
 import { IMAGES } from "@/lib/site";
 
 const PER_PAGE = 4;
@@ -23,7 +25,7 @@ export default function Showcase() {
     <section className="py-20 md:py-28 px-6 md:px-20 bg-mgr-background scroll-mt-16" id="showcase">
       <div className="max-w-[1440px] mx-auto">
         <div className="flex justify-between items-end gap-6 mb-12 md:mb-16">
-          <div>
+          <div data-reveal>
             <p className="eyebrow mb-4">Curated Selection</p>
             <h2 className="font-display text-3xl md:text-5xl text-mgr-foreground">The Showcase</h2>
           </div>
@@ -53,17 +55,21 @@ export default function Showcase() {
               <Link
                 href={garmentPath(item)}
                 key={item.id}
+                data-reveal
+                onClick={(e) => handOffPhoto(item.id, e.currentTarget)}
                 className={`group block ${idx % 2 ? "md:translate-y-20" : ""}`}
               >
-                <div className="relative overflow-hidden mb-4 md:mb-6 aspect-[4/5] bg-mgr-surface rounded-2xl border border-mgr-primary/15 transition-colors duration-500 group-hover:border-mgr-primary/50">
-                  <Image
-                    src={item.images?.[0] || IMAGES.garmentFallback}
-                    alt={item.title}
-                    fill
-                    sizes="(max-width: 1440px) 50vw, 640px"
-                    className="object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-105"
-                  />
-                </div>
+                <GarmentMorph id={item.id}>
+                  <div className="relative overflow-hidden mb-4 md:mb-6 aspect-[4/5] bg-mgr-surface rounded-2xl border border-mgr-primary/15 transition-colors duration-500 group-hover:border-mgr-primary/50">
+                    <Image
+                      src={item.images?.[0] || IMAGES.garmentFallback}
+                      alt={item.title}
+                      fill
+                      sizes="(max-width: 1440px) 50vw, 640px"
+                      className="object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-105"
+                    />
+                  </div>
+                </GarmentMorph>
                 <h3 className="font-display text-lg md:text-2xl text-mgr-foreground mb-1 group-hover:text-mgr-primary transition-colors">{item.title}</h3>
                 <p className="font-body text-sm text-mgr-text-neutral">{item.category}{item.price ? ` · ${item.price}` : ""}</p>
               </Link>

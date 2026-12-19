@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Page fades and the card-to-garment photo. Browsers without support just switch pages.
+  experimental: { viewTransition: true },
   // Links shared before pieces had their own pages
   async redirects() {
     return [{

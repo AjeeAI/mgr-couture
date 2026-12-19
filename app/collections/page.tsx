@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import CollectionsView from "@/components/CollectionsView";
 import PublicPage from "@/components/PublicPage";
+import ScrollReveal from "@/components/ScrollReveal";
 
 export const revalidate = 300;
 
@@ -23,6 +24,7 @@ export default function CollectionsPage() {
         </div>
         <CollectionsView />
       </div>
+      <ScrollReveal />
     </PublicPage>
   );
 }

@@ -3,6 +3,7 @@ import ContactDetails from "@/components/ContactDetails";
 import ContactForm from "@/components/ContactForm";
 import Hero from "@/components/Hero";
 import PublicPage from "@/components/PublicPage";
+import ScrollReveal from "@/components/ScrollReveal";
 import Showcase from "@/components/Showcase";
 import Story from "@/components/Story";
 import { FOUNDER, IMAGES, INSTAGRAM, SITE_URL } from "@/lib/site";
@@ -31,7 +32,7 @@ export default function Home() {
       <Showcase />
       <section id="contact" className="py-20 md:py-28 px-6 md:px-20 bg-mgr-surface scroll-mt-16">
         <div className="max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-14">
-          <div className="lg:col-span-5">
+          <div data-reveal className="lg:col-span-5">
             <p className="eyebrow mb-6">Let&apos;s Create</p>
             <h2 className="font-display text-4xl md:text-5xl text-mgr-foreground mb-8">Begin Your Consultation</h2>
             <p className="font-body text-lg text-mgr-text-neutral mb-10 leading-[1.8]">
@@ -39,11 +40,12 @@ export default function Home() {
             </p>
             <ContactDetails />
           </div>
-          <div className="lg:col-span-6 lg:col-start-7">
+          <div data-reveal className="lg:col-span-6 lg:col-start-7">
             <ContactForm />
           </div>
         </div>
       </section>
+      <ScrollReveal />
     </PublicPage>
   );
 }
