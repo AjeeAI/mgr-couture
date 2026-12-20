@@ -44,49 +44,36 @@ float noise(vec2 p) {
              mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
 }
 
-// The cloth hangs from beyond the top right corner and falls open towards the
-// floor, so every fold leans the same way, more so on the left
-float along(vec2 uv) {
-  float lean = smoothstep(-0.3, 1.25, uv.y);
-  float from = mix(-0.15, -0.95, lean) + 0.012 * sin(uv.y * 4.0 - uPhase);
-  return (uv.x - from) / (1.45 - from);
+// Folds gather beyond the top right corner and open out towards the floor
+float gather(float y) {
+  return mix(-0.10, -0.75, smoothstep(-0.2, 1.2, y)) + 0.012 * sin(y * 4.0 - uPhase);
 }
 
-// One fold per unit: broad round crest, narrower soft valley, leaning to one side
+// Round crest, narrow valley: the profile of hanging cloth
 float fold(float x, float softness) {
-  x += 0.07 * sin(6.28318 * x);
   float s = sin(3.14159 * x);
   return sqrt(s * s + softness);
 }
 
-// Slow drift between 0 and 1 that never repeats visibly
-float drift(float a, float b) {
-  return 0.5 + 0.25 * sin(a * 1.31 + b * 1.7 + 0.6) + 0.25 * sin(a * 0.73 - b * 2.3 + 2.1);
-}
-
 float heightAt(vec2 uv) {
-  float s = along(uv);
+  float e = gather(uv.y);
+  float s = (uv.x - e) / (1.0 - e);
   float wave = texture(uWave, uv).r;
 
   // Same fold width whatever the shape of the screen
-  float folds = 9.0 * clamp(uSize.x / uSize.y, 0.5, 2.6);
+  float folds = 6.6 * clamp(uSize.x / uSize.y, 0.5, 2.6);
+  // Uneven spacing, but with gentle slopes: steeper ones open a gap between two folds
   float t = s * folds;
-  // Uneven spacing with gentle slopes: steeper ones open a gap between two folds.
-  // Neighbours share the same curve, as they do in one piece of cloth.
-  float q = t + wave * 0.35
-          + 0.26 * sin(t * 0.61 + uv.y * 0.9 + 0.10 * uPhase)
-          + 0.15 * sin(t * 1.43 - uv.y * 1.3 + 2.0)
-          + 0.10 * sin(uv.y * 2.6 - uPhase + t * 0.25);
+  float warp = 0.30 * sin(t * 0.55 + uv.y * 1.1 + 0.10 * uPhase)
+             + 0.14 * sin(t * 1.27 - uv.y * 1.7 + 2.0)
+             + 0.10 * sin(uv.y * 3.2 - uPhase + s * 4.0);
+  float q = s * folds + warp + wave * 0.35;
 
-  // Folds swell and fade along their length, so some melt into the next
-  float body = mix(0.66, 1.0, drift(t * 1.9, uv.y * 1.5));
-  float big = fold(q, 0.09) * body;
-  // Fine creases, tight where the cloth is gathered and smoothed out lower down
-  float creases = fold(q * 2.0 + 0.35 + 0.5 * sin(t * 0.9 + uv.y * 2.2), 0.16)
-                * 0.26 * drift(t * 1.1 + 4.0, uv.y * 2.4) * mix(1.15, 0.45, uv.y);
-  // Wide, shallow billows under everything
-  float billow = 0.15 * sin(t * 0.47 - uv.y * 2.1 + 1.0) + 0.10 * sin(t * 0.9 + uv.y * 4.3);
-  return big * mix(0.75, 1.1, uv.y) + creases + billow + 0.30 + wave * 0.5;
+  float big = fold(q, 0.03) * mix(0.55, 1.0, noise(vec2(q * 0.8, uv.y * 1.4)));
+  float small = fold(q * 2.1 + 1.6 * noise(vec2(s * folds, uv.y * 2.0)), 0.12) * 0.22;
+  // Slack cloth pulling diagonally between the folds
+  float slack = noise(vec2(s * folds * 0.55 + uv.y * 2.4, uv.y * 3.0 - s * 1.5)) * 0.55;
+  return big * mix(0.65, 1.05, uv.y) + small + slack + wave * 0.5;
 }
 
 void main() {
@@ -104,8 +91,8 @@ void main() {
   vec3 light = normalize(vec3(-0.55, 0.50, 0.68));
   vec3 fill = normalize(vec3(0.75, 0.10, 0.55));
   vec3 view = vec3(0.0, 0.0, 1.0);
-  vec3 warpDir = normalize(vec3(0.10, 1.0, 0.0) - n * dot(vec3(0.10, 1.0, 0.0), n));
-  vec3 across = cross(n, warpDir);
+  vec3 along = normalize(vec3(0.10, 1.0, 0.0) - n * dot(vec3(0.10, 1.0, 0.0), n));
+  vec3 across = cross(n, along);
 
   // Silk: long slubs in the thread, finer than the folds
   float slub = noise(vec2(px.x * 0.05, px.y * 0.9) / unit) - 0.5;
@@ -113,26 +100,20 @@ void main() {
 
   vec3 hv = normalize(light + view);
   float hn = max(dot(hv, n), 0.05);
-  float a = dot(hv, warpDir) / 0.62, b = dot(hv, across) / 0.21;
+  float a = dot(hv, along) / 0.62, b = dot(hv, across) / 0.21;
   float satin = exp(-(a * a + b * b) / (hn * hn));
-  // The bright line where a fold turns straight to the light
-  float gleam = satin * exp(-b * b * 3.5 / (hn * hn));
   vec3 hf = normalize(fill + view);
   float hfn = max(dot(hf, n), 0.05);
-  a = dot(hf, warpDir) / 0.70; b = dot(hf, across) / 0.26;
+  a = dot(hf, along) / 0.70; b = dot(hf, across) / 0.26;
   float rim = exp(-(a * a + b * b) / (hfn * hfn));
 
   float diffuse = max(dot(n, light) * 0.75 + 0.25, 0.0);
   float valley = smoothstep(0.25, 1.15, h);
   float grazing = pow(1.0 - n.z, 1.6);
 
-  // Gold thread catches the light in some places and not others
-  float t = along(uv) * 14.0;
-  float gilt = mix(0.40, 1.0, drift(t * 0.8 + 1.5, uv.y * 1.6));
-
   vec3 color = NAVY * (0.35 + 1.5 * diffuse);
-  color += BLUE * (satin * 0.36 + gleam * 0.26) * (1.0 + 0.22 * slub + 0.22 * thread);
-  color += GOLD * rim * 0.30 * gilt * (1.0 + 0.25 * slub + 0.20 * thread);
+  color += BLUE * satin * 0.46 * (1.0 + 0.22 * slub + 0.22 * thread);
+  color += GOLD * rim * 0.30 * (1.0 + 0.25 * slub + 0.20 * thread);
   color += GOLD * grazing * 0.10;
   color *= mix(0.30, 1.0, valley);
 
